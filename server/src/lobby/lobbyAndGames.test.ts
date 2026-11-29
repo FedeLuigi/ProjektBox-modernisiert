@@ -999,7 +999,38 @@ test('Stadt, Land, Fluss: Kategorien-Wertung (20/10/5/0), Stopp-Knopf, Veto-Abst
   assert.equal(draftBen.success, true);
   assert.equal((draftBen.lobby?.gameState as any)?.filledCounts.u_slf2, 2);
 
-  // Stopp darf NICHT ausgelöst werden solange nicht alle 5 Kategorien ausgefüllt sind
+  // Anna speichert Entwurf inkl. ungültiger Einzelbuchstabe+Satzzeichen-Antwort ("B!" bzw. "${L}!")
+  const draftAnna = manager.makeMove({
+    lobbyId,
+    playerId: 'u_slf1',
+    move: {
+      type: 'save_draft',
+      answers: {
+        Stadt: `${L}bonn`,
+        Land: `${L}!`,
+        Fluss: '',
+        Tier: '',
+        Name: '',
+      },
+    },
+  });
+  assert.equal(draftAnna.success, true);
+  assert.equal((draftAnna.lobby?.gameState as any)?.filledCounts.u_slf1, 1);
+
+  // Privatsphäre während 'writing': Jeder sieht nur eigene Antworten, TV/Anonym sieht {}, filledCounts bleiben sichtbar
+  const rawWritingLobby = manager.getLobbyById(lobbyId)!;
+  const viewAnnaWriting = sanitizeLobbyForClient(rawWritingLobby, 'u_slf1').gameState as any;
+  const viewBenWriting = sanitizeLobbyForClient(rawWritingLobby, 'u_slf2').gameState as any;
+  const viewTvWriting = sanitizeLobbyForClient(rawWritingLobby, 'tv_screen').gameState as any;
+  assert.equal(viewAnnaWriting.answers.u_slf1?.Stadt, `${L}bonn`);
+  assert.equal(viewAnnaWriting.answers.u_slf2, undefined);
+  assert.equal(viewBenWriting.answers.u_slf2?.Stadt, `${L}berlin`);
+  assert.equal(viewBenWriting.answers.u_slf1, undefined);
+  assert.deepEqual(viewTvWriting.answers, {});
+  assert.equal(viewTvWriting.filledCounts.u_slf1, 1);
+  assert.equal(viewTvWriting.filledCounts.u_slf2, 2);
+
+  // Stopp darf NICHT ausgelöst werden solange nicht alle 5 Kategorien gültig ausgefüllt sind
   const invalidStop = manager.makeMove({
     lobbyId,
     playerId: 'u_slf1',
@@ -1010,6 +1041,24 @@ test('Stadt, Land, Fluss: Kategorien-Wertung (20/10/5/0), Stopp-Knopf, Veto-Abst
     },
   });
   assert.equal(invalidStop.success, false);
+
+  // Einzelner Buchstabe mit Satzzeichen ("B!" / "${L}!") zählt nicht für STOPP
+  const singlePunctStop = manager.makeMove({
+    lobbyId,
+    playerId: 'u_slf1',
+    move: {
+      type: 'submit_round',
+      answers: {
+        Stadt: `${L}berlin`,
+        Land: `${L}spanien`,
+        Fluss: `${L}fluss`,
+        Tier: `${L}!`,
+        Name: `${L}anna`,
+      },
+      triggerStop: true,
+    },
+  });
+  assert.equal(singlePunctStop.success, false);
 
   const wrongStart = L === 'Z' ? 'A' : 'Z';
   const annaStop = manager.makeMove({
@@ -1039,6 +1088,16 @@ test('Stadt, Land, Fluss: Kategorien-Wertung (20/10/5/0), Stopp-Knopf, Veto-Abst
   assert.equal(reviewState.evaluated.Fluss.u_slf2.points, 0);
   assert.equal(reviewState.evaluated.Tier.u_slf1.points, 0);
   assert.equal(reviewState.evaluated.Tier.u_slf1.valid, false);
+
+  // Privatsphäre in 'review': Alle Spieler und TV sehen alle Antworten vollständig
+  const rawReviewLobby = manager.getLobbyById(lobbyId)!;
+  const viewAnnaReview = sanitizeLobbyForClient(rawReviewLobby, 'u_slf1').gameState as any;
+  const viewBenReview = sanitizeLobbyForClient(rawReviewLobby, 'u_slf2').gameState as any;
+  const viewTvReview = sanitizeLobbyForClient(rawReviewLobby, 'tv_screen').gameState as any;
+  assert.equal(viewAnnaReview.answers.u_slf2?.Stadt, `${L}berlin`);
+  assert.equal(viewBenReview.answers.u_slf1?.Stadt, `${L}berlin`);
+  assert.equal(viewTvReview.answers.u_slf1?.Stadt, `${L}berlin`);
+  assert.equal(viewTvReview.answers.u_slf2?.Land, `${L}belgien`);
 
   // Veto: Ben streicht Annas 'Name'-Antwort -> Anna verliert die 20 Punkte sofort live!
   assert.equal(reviewState.evaluated.Name.u_slf1.points, 20);
@@ -1094,7 +1153,77 @@ test('Stadt, Land, Fluss: Kategorien-Wertung (20/10/5/0), Stopp-Knopf, Veto-Abst
   assert.equal(tvStarted.lobby?.isTvMode, true);
   assert.equal((tvStarted.lobby?.gameState as any)?.phase, 'writing');
 
-  // 3) Direkter Check auf onPlayerLeave bei 3 Spielern: Spiel läuft weiter und geht bei Bedarf in 'review'
+  const tvLetter = (tvStarted.lobby!.gameState as any).letter as string;
+  manager.makeMove({
+    lobbyId: tvLobby.id,
+    playerId: 'u_p1',
+    move: { type: 'save_draft', answers: { Stadt: `${tvLetter}berlin` } },
+  });
+  manager.makeMove({
+    lobbyId: tvLobby.id,
+    playerId: 'u_p2',
+    move: { type: 'save_draft', answers: { Stadt: `${tvLetter}bern` } },
+  });
+  const rawTvWriting = manager.getLobbyById(tvLobby.id)!;
+  const tvScreenView = sanitizeLobbyForClient(rawTvWriting, 'u_tv').gameState as any;
+  const p1ScreenView = sanitizeLobbyForClient(rawTvWriting, 'u_p1').gameState as any;
+  assert.deepEqual(tvScreenView.answers, {});
+  assert.equal(tvScreenView.filledCounts.u_p1, 1);
+  assert.equal(p1ScreenView.answers.u_p1?.Stadt, `${tvLetter}berlin`);
+  assert.equal(p1ScreenView.answers.u_p2, undefined);
+
+  // 3) Single-Letter+Punctuation-Schutz ("B!" zählt nicht für STOPP und ergibt 0 Punkte)
+  const baseBState = {
+    ...stadtLandFlussGame.initGameState(mockPlayers, 'p1', { rounds: 1 }),
+    letter: 'B',
+    usedLetters: ['B'],
+  };
+  const bDraftRes = stadtLandFlussGame.validateAndApplyMove({
+    state: baseBState,
+    players: mockPlayers,
+    playerId: 'p1',
+    move: { type: 'save_draft', answers: { Stadt: 'B!' } },
+  });
+  assert.equal(bDraftRes.valid, true);
+  assert.equal(bDraftRes.state.filledCounts.p1, 0);
+
+  const bStopRes = stadtLandFlussGame.validateAndApplyMove({
+    state: bDraftRes.state,
+    players: mockPlayers,
+    playerId: 'p1',
+    move: {
+      type: 'submit_round',
+      answers: { Stadt: 'B!', Land: 'Belgien', Fluss: 'Bodensee', Tier: 'Bär', Name: 'Ben' },
+      triggerStop: true,
+    },
+  });
+  assert.equal(bStopRes.valid, false);
+
+  const p1SubmitB = stadtLandFlussGame.validateAndApplyMove({
+    state: baseBState,
+    players: mockPlayers,
+    playerId: 'p1',
+    move: { type: 'submit_round', answers: { Stadt: 'B!' } },
+  }).state;
+  const p2SubmitB = stadtLandFlussGame.validateAndApplyMove({
+    state: p1SubmitB,
+    players: mockPlayers,
+    playerId: 'p2',
+    move: { type: 'submit_round', answers: { Stadt: 'Berlin' } },
+  }).state;
+  assert.equal(p2SubmitB.phase, 'review');
+  assert.equal(p2SubmitB.evaluated.Stadt.p1.valid, false);
+  assert.equal(p2SubmitB.evaluated.Stadt.p1.points, 0);
+  assert.equal(p2SubmitB.evaluated.Stadt.p2.points, 20);
+  const voteOnShort = stadtLandFlussGame.validateAndApplyMove({
+    state: p2SubmitB,
+    players: mockPlayers,
+    playerId: 'p2',
+    move: { type: 'toggle_vote', targetPlayerId: 'p1', category: 'Stadt' },
+  }).state;
+  assert.equal(voteOnShort.evaluated.Stadt.p1.rejected, false);
+
+  // 4) Direkter Check auf onPlayerLeave bei 3 Spielern: Spiel läuft weiter und geht bei Bedarf in 'review'
   const threePlayers: Player[] = [
     ...mockPlayers,
     { id: 'p3', socketId: 'sock_3', name: 'Clara', avatar: {}, isReady: true, isHost: false, connected: true },

@@ -91,10 +91,15 @@ export function normalizeSlfComparisonKey(text: string): string {
 
 export function startsWithLetter(text: string, letter: string): boolean {
   const trimmed = text.trim();
-  if (!trimmed) return false;
+  if (!trimmed || !letter) return false;
   const first = trimmed[0]
     .toUpperCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
   return first === letter.toUpperCase();
+}
+
+export function isValidSlfAnswerDraft(text: string, letter: string): boolean {
+  const cleaned = normalizeSlfAnswerText(text);
+  return normalizeSlfComparisonKey(cleaned).length >= 2 && startsWithLetter(cleaned, letter);
 }

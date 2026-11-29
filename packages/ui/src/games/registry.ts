@@ -53,7 +53,7 @@ export function getGameStageBgClass(gameId: string): string {
     case 'draw-and-guess':
       return 'bg-[radial-gradient(circle_at_25%_20%,#1E293B_0%,#111827_58%,#090D16_100%)]';
     case 'stadt-land-fluss':
-      return 'bg-[radial-gradient(circle_at_top,#1D3049_0%,#122033_65%,#0B1422_100%)]';
+      return 'bg-[#F5EFE4]';
     case 'roulette':
       return 'bg-[radial-gradient(circle_at_center,#0D4A2E_0%,#062B1A_60%,#03150C_100%)]';
     case 'texas-holdem':

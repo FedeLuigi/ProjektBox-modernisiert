@@ -8,10 +8,13 @@ import type {
 } from '@projektbox/shared/types';
 import type { GameRendererProps } from '../types';
 import { playMoveSound, playWinSound, triggerHapticFeedback } from '../../utils/soundEffects';
+import './stadtlandfluss/slf.css';
 import { SlfTvStage } from './stadtlandfluss/SlfTvStage';
 import { SlfController } from './stadtlandfluss/SlfController';
 
 export type { EvaluatedAnswer, StadtLandFlussState, StadtLandFlussTheme };
+
+const COMPACT_VIEWPORT_QUERY = '(max-width: 1023px), (max-height: 579px)';
 
 export function StadtLandFlussBoard({
   gameState,
@@ -28,7 +31,7 @@ export function StadtLandFlussBoard({
 
   const [isCompactViewport, setIsCompactViewport] = useState(() => {
     if (typeof window === 'undefined') return false;
-    return window.matchMedia('(max-width: 1023px), (max-height: 540px)').matches;
+    return window.matchMedia(COMPACT_VIEWPORT_QUERY).matches;
   });
   const [timeLeft, setTimeLeft] = useState(() =>
     phaseEndsAt ? Math.max(0, Math.ceil((phaseEndsAt - Date.now()) / 1000)) : 0
@@ -36,17 +39,19 @@ export function StadtLandFlussBoard({
 
   const sentTriggerRef = useRef<{ key: string; sentAt: number } | null>(null);
   const prevPhaseRef = useRef<string>(phase);
+  const onMoveRef = useRef(onMove);
+  onMoveRef.current = onMove;
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const mq = window.matchMedia('(max-width: 1023px), (max-height: 540px)');
+    const mq = window.matchMedia(COMPACT_VIEWPORT_QUERY);
     const onChange = () => setIsCompactViewport(mq.matches);
     onChange();
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  // Authoritative phase timer sync (triggered by active client, TV stays passive spectator)
+  // Autoritativer Phasen-Timer-Sync (nur aktiver Nicht-TV-Client sendet time_up)
   useEffect(() => {
     if (!phaseEndsAt) return;
     const key = `${round}:${phase}:${phaseEndsAt}`;
@@ -61,7 +66,7 @@ export function StadtLandFlussBoard({
       if (!isTvScreen && !disabled && remainingMs <= 0 && canSend) {
         if (phase === 'choosing_categories' || phase === 'writing' || phase === 'review') {
           sentTriggerRef.current = { key, sentAt: now };
-          onMove({ type: 'time_up' });
+          onMoveRef.current({ type: 'time_up' });
         }
       }
     };
@@ -72,9 +77,9 @@ export function StadtLandFlussBoard({
       clearTimeout(init);
       clearInterval(interval);
     };
-  }, [phase, round, phaseEndsAt, isTvScreen, disabled, onMove]);
+  }, [phase, round, phaseEndsAt, isTvScreen, disabled]);
 
-  // Audio & confetti feedback on phase transitions
+  // Audio- & Konfetti-Feedback bei Phasenübergängen
   useEffect(() => {
     if (prevPhaseRef.current === phase) return;
     const prev = prevPhaseRef.current;
@@ -100,6 +105,7 @@ export function StadtLandFlussBoard({
     return null;
   }
 
+  // Viewport bestimmt Layout: Smartphone-Host bleibt auch im Solo-/Host-Modus ein Smartphone
   const useTvStage =
     isTvScreen || (!isCompactViewport && (myPlayer?.isHost || allPlayers.length <= 1));
 
@@ -111,6 +117,7 @@ export function StadtLandFlussBoard({
         myPlayer={myPlayer}
         isTvScreen={isTvScreen}
         timeLeft={timeLeft}
+        disabled={disabled}
         onMove={onMove}
       />
     );
@@ -122,6 +129,7 @@ export function StadtLandFlussBoard({
       allPlayers={allPlayers}
       myPlayer={myPlayer}
       timeLeft={timeLeft}
+      disabled={disabled}
       onMove={onMove}
     />
   );

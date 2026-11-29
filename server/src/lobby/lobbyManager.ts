@@ -126,6 +126,26 @@ export function sanitizeLobbyForClient(lobby: Lobby, viewerPlayerId?: string): L
     }
   }
 
+  // Getippte Wörter bei Stadt, Land, Fluss während 'writing' vor Mitspielern und TV schützen
+  if (safeGameState && lobby.gameId === 'stadt-land-fluss' && safeGameState.phase === 'writing') {
+    const viewer = viewerPlayerId
+      ? lobby.players.find((p) => p.id === viewerPlayerId)
+      : undefined;
+    const isTvOrAnonymous =
+      !viewerPlayerId || viewerPlayerId === 'tv_screen' || Boolean(viewer?.isTvScreen);
+    const rawAnswers = (safeGameState.answers || {}) as Record<string, unknown>;
+    const filteredAnswers: Record<string, unknown> = {};
+
+    if (!isTvOrAnonymous && Object.prototype.hasOwnProperty.call(rawAnswers, viewerPlayerId)) {
+      filteredAnswers[viewerPlayerId] = rawAnswers[viewerPlayerId];
+    }
+
+    safeGameState = {
+      ...safeGameState,
+      answers: filteredAnswers,
+    };
+  }
+
   return {
     ...lobby,
     gameState: safeGameState,

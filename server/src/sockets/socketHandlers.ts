@@ -84,8 +84,11 @@ export function registerSocketHandlers(
   ) {
     const sourceLobby = manager.getLobbyById(rawOrSafeLobby.id) || rawOrSafeLobby;
     const needsPerViewerSanitize =
-      (sourceLobby.gameId === 'texas-holdem' || sourceLobby.gameId === 'draw-and-guess') &&
-      Boolean(sourceLobby.gameState);
+      Boolean(sourceLobby.gameState) &&
+      (sourceLobby.gameId === 'texas-holdem' ||
+        sourceLobby.gameId === 'draw-and-guess' ||
+        (sourceLobby.gameId === 'stadt-land-fluss' &&
+          sourceLobby.gameState?.phase === 'writing'));
     if (!needsPerViewerSanitize) {
       io.to(`lobby:${sourceLobby.id}`).emit(
         eventName,

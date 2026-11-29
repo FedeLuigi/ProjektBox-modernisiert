@@ -1,16 +1,19 @@
+import crypto from 'node:crypto';
 import type {
   EvaluatedAnswer,
   StadtLandFlussMove,
   StadtLandFlussPreset,
   StadtLandFlussState,
+  StadtLandFlussTheme,
 } from '@projektbox/shared/types';
 import {
   CHOOSE_CATEGORIES_DURATION_SEC,
   getPresetCategories,
-  normalizeSlfAnswerText as normalizeAnswerText,
+  isValidSlfAnswerDraft,
+  normalizeSlfAnswerText,
   normalizeSlfCategories,
-  normalizeSlfComparisonKey as normalizeComparisonKey,
-  PLAYABLE_SLF_LETTERS as PLAYABLE_LETTERS,
+  normalizeSlfComparisonKey,
+  PLAYABLE_SLF_LETTERS,
   REVIEW_DURATION_SEC,
   SLF_MIN_CUSTOM_CATEGORIES,
   STADT_LAND_FLUSS_PRESETS,
@@ -26,22 +29,73 @@ export {
   type StadtLandFlussMove,
 };
 
-function pickNextLetter(usedLetters: string[]): string {
-  const usedSet = new Set(usedLetters);
-  const available = PLAYABLE_LETTERS.filter((l) => !usedSet.has(l));
-  const pool = available.length > 0 ? available : PLAYABLE_LETTERS;
-  return pool[Math.floor(Math.random() * pool.length)];
+const CLOCK_SKEW_GRACE_MS = 1_500;
+const ROUND_OVER_DURATION_MS = 4_000;
+const POINTS_SOLO = 20;
+const POINTS_UNIQUE = 10;
+const POINTS_DUPLICATE = 5;
+
+const VALID_THEMES = new Set<StadtLandFlussTheme>([
+  'studio-open',
+  'klassik-papier',
+  'neon-quizshow',
+  'minimal-editorial',
+]);
+
+type MoveResult = {
+  valid: boolean;
+  error?: string;
+  state: StadtLandFlussState;
+};
+
+/** Liefert alle aktiven, nicht-ausgeschiedenen Spieler ohne TV-Bildschirm. */
+function getActiveHumanPlayers(players: Player[]): Player[] {
+  return players.filter(
+    (p) => !p.isTvScreen && !p.eliminated && p.connectionState !== 'offline'
+  );
 }
 
+/** Erstellt eine Map pro Spieler-ID mit einem frisch erzeugten Startwert. */
+function createPlayerMap<T>(players: Player[], buildValue: () => T): Record<string, T> {
+  return Object.fromEntries(players.map((p) => [p.id, buildValue()]));
+}
+
+/** Erzeugt die zurückgesetzten Runden-Felder für Wahl- und Schreibphase. */
+function createRoundResetFields(players: Player[]) {
+  return {
+    answers: createPlayerMap<Record<string, string>>(players, () => ({})),
+    filledCounts: createPlayerMap(players, () => 0),
+    submittedPlayerIds: [] as string[],
+    stoppedByPlayerName: undefined as string | undefined,
+    rejectVotes: {} as Record<string, Record<string, string[]>>,
+    evaluated: {} as Record<string, Record<string, EvaluatedAnswer>>,
+    roundScores: createPlayerMap(players, () => 0),
+    reviewReadyIds: [] as string[],
+  };
+}
+
+function resolveTheme(rawTheme: unknown): StadtLandFlussTheme {
+  if (typeof rawTheme === 'string' && VALID_THEMES.has(rawTheme as StadtLandFlussTheme)) {
+    return rawTheme as StadtLandFlussTheme;
+  }
+  return 'studio-open';
+}
+
+function pickNextLetter(usedLetters: string[]): string {
+  const usedSet = new Set(usedLetters);
+  const available = PLAYABLE_SLF_LETTERS.filter((letter) => !usedSet.has(letter));
+  const pool = available.length > 0 ? available : PLAYABLE_SLF_LETTERS;
+  return pool[crypto.randomInt(pool.length)];
+}
+
+/** Bestimmt reihum den Spieler, der in dieser Runde die Kategorien wählen darf. */
 function resolveCategoryChooser(
   players: Player[],
   round: number,
   starterId?: string,
   previousChooserId?: string | null
 ): Player | null {
-  const active = players.filter(
-    (p) => !p.isTvScreen && !p.eliminated && p.connectionState !== 'offline'
-  );
+  const active = getActiveHumanPlayers(players);
   const eligible = active.length > 0 ? active : players.filter((p) => !p.isTvScreen);
   if (eligible.length === 0) return null;
 
@@ -52,23 +106,47 @@ function resolveCategoryChooser(
     }
   }
 
+  const offset = Math.max(0, round - 1);
   if (starterId) {
     const startIdx = eligible.findIndex((p) => p.id === starterId);
     if (startIdx >= 0) {
-      return eligible[(startIdx + Math.max(0, round - 1)) % eligible.length];
+      return eligible[(startIdx + offset) % eligible.length];
     }
   }
 
-  return eligible[Math.max(0, round - 1) % eligible.length];
+  return eligible[offset % eligible.length];
+}
+
+function startChoosingCategoriesPhase(
+  state: StadtLandFlussState,
+  players: Player[],
+  round: number,
+  chooser: Player | null,
+  now = Date.now()
+): StadtLandFlussState {
+  const chooserId = chooser?.id || state.categoryChooserId || state.currentTurn;
+  const chooserName = chooser?.name || state.categoryChooserName || players[0]?.name;
+
+  return {
+    ...state,
+    round,
+    currentTurn: chooserId,
+    categoryChooserId: chooserId,
+    categoryChooserName: chooserName,
+    letter: '',
+    phase: 'choosing_categories',
+    phaseEndsAt: now + CHOOSE_CATEGORIES_DURATION_SEC * 1000,
+    ...createRoundResetFields(players),
+  };
 }
 
 function startWritingPhase(
   state: StadtLandFlussState,
   players: Player[],
-  categories: string[]
+  categories: string[],
+  now = Date.now()
 ): StadtLandFlussState {
   const nextLetter = pickNextLetter(state.usedLetters);
-  const now = Date.now();
   return {
     ...state,
     categories,
@@ -76,14 +154,7 @@ function startWritingPhase(
     usedLetters: [...state.usedLetters, nextLetter],
     phase: 'writing',
     phaseEndsAt: now + state.roundDuration * 1000,
-    answers: Object.fromEntries(players.map((p) => [p.id, {}])),
-    filledCounts: Object.fromEntries(players.map((p) => [p.id, 0])),
-    submittedPlayerIds: [],
-    stoppedByPlayerName: undefined,
-    rejectVotes: {},
-    evaluated: {},
-    roundScores: Object.fromEntries(players.map((p) => [p.id, 0])),
-    reviewReadyIds: [],
+    ...createRoundResetFields(players),
   };
 }
 
@@ -91,30 +162,36 @@ function sanitizeAnswersForPlayer(
   rawAnswers: unknown,
   categories: string[]
 ): Record<string, string> {
-  const out: Record<string, string> = {};
-  const source = rawAnswers && typeof rawAnswers === 'object' ? (rawAnswers as Record<string, unknown>) : {};
+  const source =
+    rawAnswers && typeof rawAnswers === 'object' ? (rawAnswers as Record<string, unknown>) : {};
+  const sanitized: Record<string, string> = {};
   for (const cat of categories) {
-    out[cat] = normalizeAnswerText(source[cat]);
+    sanitized[cat] = normalizeSlfAnswerText(source[cat]);
   }
-  return out;
+  return sanitized;
 }
 
+/**
+ * Zählt ausgefüllte Kategorien anhand bereinigter alphanumerischer Zeichen (>= 2).
+ * Verhindert, dass einzelne Buchstaben mit Satzzeichen (z. B. "B!") für STOPP zählen.
+ */
 function countFilledAnswers(answers: Record<string, string>, categories: string[]): number {
   let count = 0;
   for (const cat of categories) {
-    if ((answers[cat] || '').trim().length >= 2) {
-      count++;
+    const text = normalizeSlfAnswerText(answers[cat]);
+    if (normalizeSlfComparisonKey(text).length >= 2) {
+      count += 1;
     }
   }
   return count;
 }
 
 /**
- * Bewertet alle eingereichten Antworten pro Kategorie:
- * - 20 Punkte: Einzige gültige Antwort in der gesamten Kategorie
- * - 10 Punkte: Gültig und einzigartig (andere Spieler haben andere gültige Wörter)
- * - 5 Punkte: Mehrfachnennung (dasselbe normalisierte Wort bei >= 2 Spielern)
- * - 0 Punkte: Leer, < 2 Zeichen, falscher Anfangsbuchstabe oder per Veto abgelehnt
+ * Bewertet alle Antworten pro Kategorie:
+ * - 20 Punkte: Einzige gültige Antwort in dieser Kategorie
+ * - 10 Punkte: Gültig und einzigartig (mindestens ein weiterer gültiger Begriff)
+ * - 5 Punkte: Mehrfachnennung (identischer Vergleichsschlüssel bei >= 2 Spielern)
+ * - 0 Punkte: Leer, < 2 alphanumerische Zeichen, falscher Anfangsbuchstabe oder Veto
  */
 function evaluateRoundAnswers(params: {
   players: Player[];
@@ -128,34 +205,34 @@ function evaluateRoundAnswers(params: {
 } {
   const { players, categories, letter, answers, rejectVotes } = params;
   const evaluated: Record<string, Record<string, EvaluatedAnswer>> = {};
-  const roundScores: Record<string, number> = Object.fromEntries(players.map((p) => [p.id, 0]));
+  const roundScores = createPlayerMap(players, () => 0);
 
   const otherPlayerCount = Math.max(1, players.length - 1);
-  // Mehrheit der Mitspieler lehnt ab (>= 1 bei 2 Spielern, >= ceil(other/2) bei 3+ Spielern)
   const rejectThreshold = Math.max(1, Math.ceil(otherPlayerCount / 2));
 
   for (const cat of categories) {
     evaluated[cat] = {};
     const catVotes = rejectVotes[cat] || {};
+    const validCandidates: Array<{ playerId: string; text: string; key: string }> = [];
 
-    interface Candidate {
-      playerId: string;
-      text: string;
-      key: string;
-    }
-    const validCandidates: Candidate[] = [];
-
-    for (const p of players) {
-      const text = normalizeAnswerText(answers[p.id]?.[cat]);
-      const votes = catVotes[p.id] || [];
+    for (const player of players) {
+      const text = normalizeSlfAnswerText(answers[player.id]?.[cat]);
+      const votes = catVotes[player.id] || [];
       const rejectedByVote = votes.length >= rejectThreshold;
 
       if (!text) {
-        evaluated[cat][p.id] = { text: '', valid: false, rejected: false, points: 0, reason: 'Leer' };
+        evaluated[cat][player.id] = {
+          text: '',
+          valid: false,
+          rejected: false,
+          points: 0,
+          reason: 'Leer',
+        };
         continue;
       }
-      if (text.length < 2) {
-        evaluated[cat][p.id] = {
+
+      if (normalizeSlfComparisonKey(text).length < 2) {
+        evaluated[cat][player.id] = {
           text,
           valid: false,
           rejected: false,
@@ -164,8 +241,9 @@ function evaluateRoundAnswers(params: {
         };
         continue;
       }
-      if (!startsWithLetter(text, letter)) {
-        evaluated[cat][p.id] = {
+
+      if (!startsWithLetter(text, letter) || !isValidSlfAnswerDraft(text, letter)) {
+        evaluated[cat][player.id] = {
           text,
           valid: false,
           rejected: false,
@@ -174,8 +252,9 @@ function evaluateRoundAnswers(params: {
         };
         continue;
       }
+
       if (rejectedByVote) {
-        evaluated[cat][p.id] = {
+        evaluated[cat][player.id] = {
           text,
           valid: false,
           rejected: true,
@@ -185,36 +264,33 @@ function evaluateRoundAnswers(params: {
         continue;
       }
 
-      const key = normalizeComparisonKey(text);
-      validCandidates.push({ playerId: p.id, text, key });
+      validCandidates.push({
+        playerId: player.id,
+        text,
+        key: normalizeSlfComparisonKey(text),
+      });
     }
 
     const keyCounts = new Map<string, number>();
-    for (const c of validCandidates) {
-      keyCounts.set(c.key, (keyCounts.get(c.key) || 0) + 1);
+    for (const candidate of validCandidates) {
+      keyCounts.set(candidate.key, (keyCounts.get(candidate.key) || 0) + 1);
     }
 
-    for (const c of validCandidates) {
-      const occurrences = keyCounts.get(c.key) || 1;
-      let points = 10;
-      let reason = 'Einzigartig';
+    for (const candidate of validCandidates) {
+      const occurrences = keyCounts.get(candidate.key) || 1;
+      const isDuplicate = occurrences > 1;
+      const isSolo = !isDuplicate && validCandidates.length === 1;
+      const points = isDuplicate ? POINTS_DUPLICATE : isSolo ? POINTS_SOLO : POINTS_UNIQUE;
+      const reason = isDuplicate ? 'Doppelt' : isSolo ? 'Solo-Wort' : 'Einzigartig';
 
-      if (occurrences > 1) {
-        points = 5;
-        reason = 'Doppelt';
-      } else if (validCandidates.length === 1) {
-        points = 20;
-        reason = 'Solo-Wort';
-      }
-
-      evaluated[cat][c.playerId] = {
-        text: c.text,
+      evaluated[cat][candidate.playerId] = {
+        text: candidate.text,
         valid: true,
         rejected: false,
         points,
         reason,
       };
-      roundScores[c.playerId] = (roundScores[c.playerId] || 0) + points;
+      roundScores[candidate.playerId] = (roundScores[candidate.playerId] || 0) + points;
     }
   }
 
@@ -246,16 +322,16 @@ function transitionToReview(
 }
 
 function finalizeReviewToRoundOver(state: StadtLandFlussState): StadtLandFlussState {
-  const newScores = { ...state.scores };
+  const updatedScores = { ...state.scores };
   for (const [pid, pts] of Object.entries(state.roundScores)) {
-    newScores[pid] = (newScores[pid] || 0) + pts;
+    updatedScores[pid] = (updatedScores[pid] || 0) + pts;
   }
 
   return {
     ...state,
-    scores: newScores,
+    scores: updatedScores,
     phase: 'round_over',
-    phaseEndsAt: Date.now() + 4_000,
+    phaseEndsAt: Date.now() + ROUND_OVER_DURATION_MS,
   };
 }
 
@@ -284,6 +360,268 @@ function finalizeOverallGame(state: StadtLandFlussState): StadtLandFlussState {
   };
 }
 
+function applySetCategories(
+  state: StadtLandFlussState,
+  players: Player[],
+  playerId: string,
+  categories: string[]
+): MoveResult {
+  if (state.phase !== 'choosing_categories') {
+    return { valid: true, state };
+  }
+  if (state.categoryChooserId && state.categoryChooserId !== playerId) {
+    return { valid: false, error: 'Gerade wählt ein anderer Spieler die Kategorien.', state };
+  }
+
+  const cleaned = normalizeSlfCategories(categories);
+  if (cleaned.length < SLF_MIN_CUSTOM_CATEGORIES) {
+    return {
+      valid: false,
+      error: `Bitte mindestens ${SLF_MIN_CUSTOM_CATEGORIES} eindeutige Kategorien (je 2–28 Zeichen) eingeben.`,
+      state,
+    };
+  }
+
+  return {
+    valid: true,
+    state: startWritingPhase(state, players, cleaned),
+  };
+}
+
+function applySaveDraft(
+  state: StadtLandFlussState,
+  playerId: string,
+  rawAnswers: Record<string, string>
+): MoveResult {
+  if (state.phase !== 'writing' || state.submittedPlayerIds.includes(playerId)) {
+    return { valid: true, state };
+  }
+
+  const cleaned = sanitizeAnswersForPlayer(rawAnswers, state.categories);
+  const filled = countFilledAnswers(cleaned, state.categories);
+
+  return {
+    valid: true,
+    state: {
+      ...state,
+      answers: {
+        ...state.answers,
+        [playerId]: cleaned,
+      },
+      filledCounts: {
+        ...state.filledCounts,
+        [playerId]: filled,
+      },
+    },
+  };
+}
+
+function applySubmitRound(
+  state: StadtLandFlussState,
+  players: Player[],
+  player: Player,
+  rawAnswers: Record<string, string>,
+  triggerStop?: boolean
+): MoveResult {
+  if (state.phase !== 'writing' || state.submittedPlayerIds.includes(player.id)) {
+    return { valid: true, state };
+  }
+
+  if (triggerStop && !state.stopButtonEnabled) {
+    return { valid: false, error: 'Der Stopp-Knopf ist in den Optionen deaktiviert.', state };
+  }
+
+  const cleaned = sanitizeAnswersForPlayer(rawAnswers, state.categories);
+  const filled = countFilledAnswers(cleaned, state.categories);
+
+  if (triggerStop && filled < state.categories.length) {
+    return {
+      valid: false,
+      error: 'Für STOPP müssen zuerst alle Kategorien (mind. 2 Zeichen) ausgefüllt sein.',
+      state,
+    };
+  }
+
+  const nextSubmitted = state.submittedPlayerIds.includes(player.id)
+    ? state.submittedPlayerIds
+    : [...state.submittedPlayerIds, player.id];
+
+  const updated: StadtLandFlussState = {
+    ...state,
+    answers: {
+      ...state.answers,
+      [player.id]: cleaned,
+    },
+    filledCounts: {
+      ...state.filledCounts,
+      [player.id]: filled,
+    },
+    submittedPlayerIds: nextSubmitted,
+  };
+
+  const activeHumans = getActiveHumanPlayers(players);
+  const participants = activeHumans.length > 0 ? activeHumans : players;
+  const allSubmitted = participants.every((p) => nextSubmitted.includes(p.id));
+
+  if (triggerStop || allSubmitted) {
+    return {
+      valid: true,
+      state: transitionToReview(updated, players, triggerStop ? player.name : undefined),
+    };
+  }
+
+  return { valid: true, state: updated };
+}
+
+function applyTimeUp(state: StadtLandFlussState, players: Player[]): MoveResult {
+  if (Date.now() < state.phaseEndsAt - CLOCK_SKEW_GRACE_MS) {
+    return { valid: true, state };
+  }
+
+  if (state.phase === 'choosing_categories') {
+    const fallbackCategories = getPresetCategories(state.categoryPreset).categories;
+    return {
+      valid: true,
+      state: startWritingPhase(state, players, fallbackCategories),
+    };
+  }
+
+  if (state.phase === 'writing') {
+    return {
+      valid: true,
+      state: transitionToReview(state, players),
+    };
+  }
+
+  if (state.phase === 'review') {
+    return {
+      valid: true,
+      state: finalizeReviewToRoundOver(state),
+    };
+  }
+
+  return { valid: true, state };
+}
+
+function applyToggleVote(
+  state: StadtLandFlussState,
+  players: Player[],
+  playerId: string,
+  category: string,
+  targetPlayerId: string
+): MoveResult {
+  if (state.phase !== 'review') {
+    return { valid: false, error: 'Abstimmen ist nur in der Auswertungsphase möglich.', state };
+  }
+  if (!state.categories.includes(category)) {
+    return { valid: false, error: 'Unbekannte Kategorie.', state };
+  }
+  if (targetPlayerId === playerId) {
+    return { valid: false, error: 'Du kannst nicht gegen deine eigene Antwort stimmen.', state };
+  }
+  if (!players.some((p) => p.id === targetPlayerId)) {
+    return { valid: false, error: 'Zielspieler nicht gefunden.', state };
+  }
+
+  const targetText = normalizeSlfAnswerText(state.answers[targetPlayerId]?.[category]);
+  if (!isValidSlfAnswerDraft(targetText, state.letter)) {
+    return { valid: true, state };
+  }
+
+  const catVotes = { ...state.rejectVotes[category] };
+  const currentVoters = catVotes[targetPlayerId] || [];
+  catVotes[targetPlayerId] = currentVoters.includes(playerId)
+    ? currentVoters.filter((id) => id !== playerId)
+    : [...currentVoters, playerId];
+
+  const nextRejectVotes = {
+    ...state.rejectVotes,
+    [category]: catVotes,
+  };
+
+  const { evaluated, roundScores } = evaluateRoundAnswers({
+    players,
+    categories: state.categories,
+    letter: state.letter,
+    answers: state.answers,
+    rejectVotes: nextRejectVotes,
+  });
+
+  return {
+    valid: true,
+    state: {
+      ...state,
+      rejectVotes: nextRejectVotes,
+      evaluated,
+      roundScores,
+      // Bei geänderter Abstimmung Bestätigungen zurücksetzen, damit alle das Ergebnis sehen
+      reviewReadyIds: [],
+    },
+  };
+}
+
+function applyReviewReady(
+  state: StadtLandFlussState,
+  players: Player[],
+  playerId: string
+): MoveResult {
+  if (state.phase !== 'review') {
+    return { valid: true, state };
+  }
+
+  const nextReady = state.reviewReadyIds.includes(playerId)
+    ? state.reviewReadyIds
+    : [...state.reviewReadyIds, playerId];
+
+  const updated: StadtLandFlussState = {
+    ...state,
+    reviewReadyIds: nextReady,
+  };
+
+  const activeHumans = getActiveHumanPlayers(players);
+  const participants = activeHumans.length > 0 ? activeHumans : players;
+  if (participants.every((p) => nextReady.includes(p.id))) {
+    return {
+      valid: true,
+      state: finalizeReviewToRoundOver(updated),
+    };
+  }
+
+  return { valid: true, state: updated };
+}
+
+function applyNextRound(state: StadtLandFlussState, players: Player[]): MoveResult {
+  if (state.phase !== 'round_over') {
+    return { valid: true, state };
+  }
+
+  const nextRound = state.round + 1;
+  if (nextRound > state.maxRounds) {
+    return {
+      valid: true,
+      state: finalizeOverallGame(state),
+    };
+  }
+
+  if (state.customWordsEnabled) {
+    const nextChooser = resolveCategoryChooser(
+      players,
+      nextRound,
+      undefined,
+      state.categoryChooserId
+    );
+    return {
+      valid: true,
+      state: startChoosingCategoriesPhase(state, players, nextRound, nextChooser),
+    };
+  }
+
+  return {
+    valid: true,
+    state: startWritingPhase({ ...state, round: nextRound }, players, state.categories),
+  };
+}
+
 export const stadtLandFlussGame: MultiplayerGameDefinition<
   StadtLandFlussState,
   StadtLandFlussMove
@@ -302,58 +640,25 @@ export const stadtLandFlussGame: MultiplayerGameDefinition<
       throw new Error('Stadt, Land, Fluss benötigt mindestens 2 Spieler.');
     }
 
-    const rounds = typeof settings?.rounds === 'number' ? settings.rounds : 3;
+    const rounds =
+      typeof settings?.rounds === 'number' && Number.isFinite(settings.rounds) && settings.rounds >= 1
+        ? settings.rounds
+        : 3;
     const roundDuration =
-      typeof settings?.roundDuration === 'number' ? settings.roundDuration : 60;
+      typeof settings?.roundDuration === 'number' &&
+      Number.isFinite(settings.roundDuration) &&
+      settings.roundDuration > 0
+        ? settings.roundDuration
+        : 60;
     const stopButtonEnabled = settings?.stopButtonEnabled !== false;
     const customWordsEnabled = settings?.customWordsEnabled === true;
     const { presetKey, categories } = getPresetCategories(settings?.categoryPreset);
-    const theme =
-      settings?.theme === 'klassik-papier' ||
-      settings?.theme === 'neon-quizshow' ||
-      settings?.theme === 'minimal-editorial'
-        ? settings.theme
-        : 'studio-open';
+    const theme = resolveTheme(settings?.theme);
     const now = Date.now();
     const firstTurn =
       starterId && players.some((p) => p.id === starterId) ? starterId : players[0].id;
 
-    if (customWordsEnabled) {
-      const chooser = resolveCategoryChooser(players, 1, firstTurn);
-      return {
-        gameId: 'stadt-land-fluss',
-        currentTurn: chooser?.id || firstTurn,
-        status: 'playing',
-        winnerId: null,
-        startedAt: now,
-        round: 1,
-        maxRounds: rounds,
-        roundDuration,
-        stopButtonEnabled,
-        customWordsEnabled: true,
-        categoryChooserId: chooser?.id || firstTurn,
-        categoryChooserName: chooser?.name || players[0].name,
-        categoryPreset: presetKey,
-        theme,
-        categories,
-        letter: '',
-        usedLetters: [],
-        phase: 'choosing_categories',
-        phaseEndsAt: now + CHOOSE_CATEGORIES_DURATION_SEC * 1000,
-        answers: Object.fromEntries(players.map((p) => [p.id, {}])),
-        filledCounts: Object.fromEntries(players.map((p) => [p.id, 0])),
-        submittedPlayerIds: [],
-        rejectVotes: {},
-        evaluated: {},
-        roundScores: Object.fromEntries(players.map((p) => [p.id, 0])),
-        reviewReadyIds: [],
-        scores: Object.fromEntries(players.map((p) => [p.id, 0])),
-      };
-    }
-
-    const letter = pickNextLetter([]);
-
-    return {
+    const baseState: StadtLandFlussState = {
       gameId: 'stadt-land-fluss',
       currentTurn: firstTurn,
       status: 'playing',
@@ -363,23 +668,24 @@ export const stadtLandFlussGame: MultiplayerGameDefinition<
       maxRounds: rounds,
       roundDuration,
       stopButtonEnabled,
-      customWordsEnabled: false,
+      customWordsEnabled,
       categoryPreset: presetKey,
       theme,
       categories,
-      letter,
-      usedLetters: [letter],
+      letter: '',
+      usedLetters: [],
       phase: 'writing',
-      phaseEndsAt: now + roundDuration * 1000,
-      answers: Object.fromEntries(players.map((p) => [p.id, {}])),
-      filledCounts: Object.fromEntries(players.map((p) => [p.id, 0])),
-      submittedPlayerIds: [],
-      rejectVotes: {},
-      evaluated: {},
-      roundScores: Object.fromEntries(players.map((p) => [p.id, 0])),
-      reviewReadyIds: [],
-      scores: Object.fromEntries(players.map((p) => [p.id, 0])),
+      phaseEndsAt: now,
+      ...createRoundResetFields(players),
+      scores: createPlayerMap(players, () => 0),
     };
+
+    if (customWordsEnabled) {
+      const chooser = resolveCategoryChooser(players, 1, firstTurn);
+      return startChoosingCategoriesPhase(baseState, players, 1, chooser, now);
+    }
+
+    return startWritingPhase(baseState, players, categories, now);
   },
 
   validateAndApplyMove({ state, players, playerId, move }) {
@@ -392,292 +698,28 @@ export const stadtLandFlussGame: MultiplayerGameDefinition<
       return { valid: false, error: 'Spieler ist nicht aktiv.', state };
     }
 
-    // 0. EIGENE KATEGORIEN FÜR DIE RUNDE FESTLEGEN
-    if (move.type === 'set_categories') {
-      if (state.phase !== 'choosing_categories') {
-        return { valid: true, state };
-      }
-      if (state.categoryChooserId && state.categoryChooserId !== playerId) {
-        return { valid: false, error: 'Gerade wählt ein anderer Spieler die Kategorien.', state };
-      }
-
-      const cleaned = normalizeSlfCategories(move.categories);
-      if (cleaned.length < SLF_MIN_CUSTOM_CATEGORIES) {
-        return {
-          valid: false,
-          error: `Bitte mindestens ${SLF_MIN_CUSTOM_CATEGORIES} eindeutige Kategorien (je 2–28 Zeichen) eingeben.`,
-          state,
-        };
-      }
-
-      return {
-        valid: true,
-        state: startWritingPhase(state, players, cleaned),
-      };
+    switch (move.type) {
+      case 'set_categories':
+        return applySetCategories(state, players, playerId, move.categories);
+      case 'save_draft':
+        return applySaveDraft(state, playerId, move.answers);
+      case 'submit_round':
+        return applySubmitRound(state, players, player, move.answers, move.triggerStop);
+      case 'time_up':
+        return applyTimeUp(state, players);
+      case 'toggle_vote':
+        return applyToggleVote(state, players, playerId, move.category, move.targetPlayerId);
+      case 'review_ready':
+        return applyReviewReady(state, players, playerId);
+      case 'next_round':
+        return applyNextRound(state, players);
+      default:
+        return { valid: false, error: 'Unbekannter Spielzug.', state };
     }
-
-    // 1. ZWISCHENSTAND SPEICHERN (während writing, synchronisiert ausgefüllte Felder live)
-    if (move.type === 'save_draft') {
-      if (state.phase !== 'writing') {
-        return { valid: true, state };
-      }
-
-      const cleaned = sanitizeAnswersForPlayer(move.answers, state.categories);
-      const filled = countFilledAnswers(cleaned, state.categories);
-
-      return {
-        valid: true,
-        state: {
-          ...state,
-          answers: {
-            ...state.answers,
-            [playerId]: cleaned,
-          },
-          filledCounts: {
-            ...state.filledCounts,
-            [playerId]: filled,
-          },
-        },
-      };
-    }
-
-    // 2. RUNDE EINREICHEN / STOPP-KNOPF DRÜCKEN
-    if (move.type === 'submit_round') {
-      if (state.phase !== 'writing') {
-        return { valid: true, state };
-      }
-
-      const cleaned = sanitizeAnswersForPlayer(move.answers, state.categories);
-      const filled = countFilledAnswers(cleaned, state.categories);
-
-      if (move.triggerStop && !state.stopButtonEnabled) {
-        return { valid: false, error: 'Der Stopp-Knopf ist in den Optionen deaktiviert.', state };
-      }
-
-      if (move.triggerStop && filled < state.categories.length) {
-        return {
-          valid: false,
-          error: 'Für STOPP müssen zuerst alle Kategorien (mind. 2 Zeichen) ausgefüllt sein.',
-          state,
-        };
-      }
-
-      const nextAnswers = { ...state.answers, [playerId]: cleaned };
-      const nextFilled = { ...state.filledCounts, [playerId]: filled };
-      const nextSubmitted = state.submittedPlayerIds.includes(playerId)
-        ? state.submittedPlayerIds
-        : [...state.submittedPlayerIds, playerId];
-
-      const updated: StadtLandFlussState = {
-        ...state,
-        answers: nextAnswers,
-        filledCounts: nextFilled,
-        submittedPlayerIds: nextSubmitted,
-      };
-
-      const activeHumanPlayers = players.filter((p) => !p.isTvScreen && p.connectionState !== 'offline');
-      const allSubmitted = (activeHumanPlayers.length > 0 ? activeHumanPlayers : players).every((p) =>
-        nextSubmitted.includes(p.id)
-      );
-      if (move.triggerStop || allSubmitted) {
-        return {
-          valid: true,
-          state: transitionToReview(
-            updated,
-            players,
-            move.triggerStop ? player.name : undefined
-          ),
-        };
-      }
-
-      return { valid: true, state: updated };
-    }
-
-    // 3. ZEIT ABGELAUFEN
-    if (move.type === 'time_up') {
-      if (state.phase === 'choosing_categories') {
-        if (Date.now() < state.phaseEndsAt - 1500) {
-          return { valid: true, state };
-        }
-        const fallbackCategories = getPresetCategories(state.categoryPreset).categories;
-        return {
-          valid: true,
-          state: startWritingPhase(state, players, fallbackCategories),
-        };
-      }
-
-      if (state.phase === 'writing') {
-        if (Date.now() < state.phaseEndsAt - 1500) {
-          return { valid: true, state };
-        }
-        return {
-          valid: true,
-          state: transitionToReview(state, players),
-        };
-      }
-
-      if (state.phase === 'review') {
-        if (Date.now() < state.phaseEndsAt - 1500) {
-          return { valid: true, state };
-        }
-        return {
-          valid: true,
-          state: finalizeReviewToRoundOver(state),
-        };
-      }
-
-      return { valid: true, state };
-    }
-
-    // 4. VETO / ABSTIMMUNG IN DER REVIEW-PHASE
-    if (move.type === 'toggle_vote') {
-      if (state.phase !== 'review') {
-        return { valid: false, error: 'Abstimmen ist nur in der Auswertungsphase möglich.', state };
-      }
-      if (!state.categories.includes(move.category)) {
-        return { valid: false, error: 'Unbekannte Kategorie.', state };
-      }
-      if (move.targetPlayerId === playerId) {
-        return { valid: false, error: 'Du kannst nicht gegen deine eigene Antwort stimmen.', state };
-      }
-      const targetExists = players.some((p) => p.id === move.targetPlayerId);
-      if (!targetExists) {
-        return { valid: false, error: 'Zielspieler nicht gefunden.', state };
-      }
-
-      const targetText = normalizeAnswerText(state.answers[move.targetPlayerId]?.[move.category]);
-      if (!targetText || targetText.length < 2 || !startsWithLetter(targetText, state.letter)) {
-        return { valid: true, state };
-      }
-
-      const catVotes = { ...state.rejectVotes[move.category] };
-      const currentVoters = catVotes[move.targetPlayerId] || [];
-      const alreadyVoted = currentVoters.includes(playerId);
-
-      catVotes[move.targetPlayerId] = alreadyVoted
-        ? currentVoters.filter((id) => id !== playerId)
-        : [...currentVoters, playerId];
-
-      const nextRejectVotes = {
-        ...state.rejectVotes,
-        [move.category]: catVotes,
-      };
-
-      const { evaluated, roundScores } = evaluateRoundAnswers({
-        players,
-        categories: state.categories,
-        letter: state.letter,
-        answers: state.answers,
-        rejectVotes: nextRejectVotes,
-      });
-
-      return {
-        valid: true,
-        state: {
-          ...state,
-          rejectVotes: nextRejectVotes,
-          evaluated,
-          roundScores,
-          // Bei neuer Abstimmung Bestätigungen zurücksetzen, damit alle das geänderte Ergebnis sehen
-          reviewReadyIds: [],
-        },
-      };
-    }
-
-    // 5. AUSWERTUNG BESTÄTIGEN (WEITER)
-    if (move.type === 'review_ready') {
-      if (state.phase !== 'review') {
-        return { valid: true, state };
-      }
-
-      const nextReady = state.reviewReadyIds.includes(playerId)
-        ? state.reviewReadyIds
-        : [...state.reviewReadyIds, playerId];
-
-      const updated: StadtLandFlussState = {
-        ...state,
-        reviewReadyIds: nextReady,
-      };
-
-      const activeHumanPlayers = players.filter((p) => !p.isTvScreen && p.connectionState !== 'offline');
-      const allReady = (activeHumanPlayers.length > 0 ? activeHumanPlayers : players).every((p) =>
-        nextReady.includes(p.id)
-      );
-      if (allReady) {
-        return {
-          valid: true,
-          state: finalizeReviewToRoundOver(updated),
-        };
-      }
-
-      return { valid: true, state: updated };
-    }
-
-    // 6. NÄCHSTE RUNDE ODER SPIELENDE
-    if (move.type === 'next_round') {
-      if (state.phase !== 'round_over') {
-        return { valid: true, state };
-      }
-
-      const nextRound = state.round + 1;
-      if (nextRound > state.maxRounds) {
-        return {
-          valid: true,
-          state: finalizeOverallGame(state),
-        };
-      }
-
-      if (state.customWordsEnabled) {
-        const nextChooser = resolveCategoryChooser(
-          players,
-          nextRound,
-          undefined,
-          state.categoryChooserId
-        );
-        const now = Date.now();
-        return {
-          valid: true,
-          state: {
-            ...state,
-            round: nextRound,
-            currentTurn: nextChooser?.id || state.currentTurn,
-            categoryChooserId: nextChooser?.id || state.categoryChooserId,
-            categoryChooserName: nextChooser?.name || state.categoryChooserName,
-            letter: '',
-            phase: 'choosing_categories',
-            phaseEndsAt: now + CHOOSE_CATEGORIES_DURATION_SEC * 1000,
-            answers: Object.fromEntries(players.map((p) => [p.id, {}])),
-            filledCounts: Object.fromEntries(players.map((p) => [p.id, 0])),
-            submittedPlayerIds: [],
-            stoppedByPlayerName: undefined,
-            rejectVotes: {},
-            evaluated: {},
-            roundScores: Object.fromEntries(players.map((p) => [p.id, 0])),
-            reviewReadyIds: [],
-          },
-        };
-      }
-
-      return {
-        valid: true,
-        state: startWritingPhase(
-          {
-            ...state,
-            round: nextRound,
-          },
-          players,
-          state.categories
-        ),
-      };
-    }
-
-    return { valid: false, error: 'Unbekannter Spielzug.', state };
   },
 
-  onPlayerLeave(state, _leavingPlayerId, remainingPlayers) {
-    const activePlayers = remainingPlayers.filter(
-      (p) => !p.isTvScreen && !p.eliminated && p.connectionState !== 'offline'
-    );
+  onPlayerLeave(state, leavingPlayerId, remainingPlayers) {
+    const activePlayers = getActiveHumanPlayers(remainingPlayers);
 
     if (activePlayers.length < 2) {
       let winnerId = activePlayers[0]?.id || null;
@@ -694,7 +736,7 @@ export const stadtLandFlussGame: MultiplayerGameDefinition<
     }
 
     if (state.phase === 'choosing_categories') {
-      if (!state.categoryChooserId || state.categoryChooserId === _leavingPlayerId) {
+      if (!state.categoryChooserId || state.categoryChooserId === leavingPlayerId) {
         const nextChooser = resolveCategoryChooser(activePlayers, state.round);
         if (nextChooser) {
           return {
@@ -710,8 +752,7 @@ export const stadtLandFlussGame: MultiplayerGameDefinition<
     }
 
     if (state.phase === 'writing') {
-      const allSubmitted = activePlayers.every((p) => state.submittedPlayerIds.includes(p.id));
-      if (allSubmitted) {
+      if (activePlayers.every((p) => state.submittedPlayerIds.includes(p.id))) {
         return transitionToReview(state, activePlayers);
       }
       return state;
@@ -726,8 +767,7 @@ export const stadtLandFlussGame: MultiplayerGameDefinition<
         rejectVotes: state.rejectVotes,
       });
       const updated = { ...state, evaluated, roundScores };
-      const allReady = activePlayers.every((p) => updated.reviewReadyIds.includes(p.id));
-      if (allReady) {
+      if (activePlayers.every((p) => updated.reviewReadyIds.includes(p.id))) {
         return finalizeReviewToRoundOver(updated);
       }
       return updated;
