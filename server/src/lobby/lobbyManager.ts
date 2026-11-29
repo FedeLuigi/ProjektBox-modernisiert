@@ -1078,6 +1078,132 @@ export class LobbyManager {
     return { success: true, lobby };
   }
 
+  /**
+   * Schaltet die Sichtbarkeit einer Lobby zwischen privat und öffentlich um.
+   */
+  public setLobbyVisibility(params: {
+    lobbyId: string;
+    playerId: string;
+    isPrivate: boolean;
+    actionId?: string;
+    expectedVersion?: number;
+  }): { success: boolean; lobby?: Lobby; duplicate?: boolean; error?: string } {
+    const lobby = this.lobbies.get(params.lobbyId);
+    if (!lobby) return { success: false, error: 'Lobby nicht gefunden.' };
+    if (!this.isAuthorizedLobbyController(lobby, params.playerId)) {
+      return {
+        success: false,
+        error: lobby.isTvMode
+          ? 'In einer TV-Lobby darf nur der TV-Screen die Sichtbarkeit ändern.'
+          : 'Nur der aktuelle Host darf die Sichtbarkeit ändern.',
+      };
+    }
+    if (lobby.status !== 'waiting' && lobby.status !== 'finished') {
+      return {
+        success: false,
+        error: 'Sichtbarkeit kann während des Spiels nicht geändert werden.',
+      };
+    }
+    if (lobby.isSimulated) {
+      return {
+        success: false,
+        error: 'In einer Simulation kann die Sichtbarkeit nicht geändert werden.',
+      };
+    }
+
+    if (params.actionId && this.isDuplicateAction(lobby, params.actionId)) {
+      return { success: true, duplicate: true, lobby };
+    }
+    if (params.expectedVersion !== undefined && params.expectedVersion !== lobby.stateVersion) {
+      return { success: false, error: 'Veraltete Aktion: Lobby-Zustand hat sich geändert.' };
+    }
+
+    if (lobby.isPrivate === params.isPrivate) {
+      this.recordActionId(lobby, params.actionId);
+      return { success: true, duplicate: true, lobby };
+    }
+
+    lobby.isPrivate = params.isPrivate;
+    this.recordActionId(lobby, params.actionId);
+    lobby.stateVersion += 1;
+    lobby.lastActivityAt = Date.now();
+    this.persistSnapshot();
+
+    return { success: true, lobby };
+  }
+
+  /**
+   * Überträgt die Host-Rolle explizit an einen aktiven, verbundenen menschlichen Mitspieler.
+   */
+  public transferHost(params: {
+    lobbyId: string;
+    playerId: string;
+    targetPlayerId: string;
+    actionId?: string;
+    expectedVersion?: number;
+  }): {
+    success: boolean;
+    lobby?: Lobby;
+    duplicate?: boolean;
+    previousHostId?: string;
+    newHost?: Player;
+    error?: string;
+  } {
+    const lobby = this.lobbies.get(params.lobbyId);
+    if (!lobby) return { success: false, error: 'Lobby nicht gefunden.' };
+    if (lobby.isTvMode) {
+      return { success: false, error: 'In einer TV-Lobby bleibt der TV-Screen Host.' };
+    }
+    if (lobby.isSimulated) {
+      return { success: false, error: 'In einer Simulation kann der Host nicht übertragen werden.' };
+    }
+    if (lobby.status !== 'waiting' && lobby.status !== 'finished') {
+      return { success: false, error: 'Host-Übergabe ist während des Spiels nicht möglich.' };
+    }
+    if (lobby.hostId !== params.playerId) {
+      return { success: false, error: 'Nur der aktuelle Host darf die Host-Rolle übertragen.' };
+    }
+
+    if (params.actionId && this.isDuplicateAction(lobby, params.actionId)) {
+      return { success: true, duplicate: true, lobby };
+    }
+    if (params.expectedVersion !== undefined && params.expectedVersion !== lobby.stateVersion) {
+      return { success: false, error: 'Veraltete Aktion: Lobby-Zustand hat sich geändert.' };
+    }
+
+    const target = lobby.players.find((p) => p.id === params.targetPlayerId);
+    if (
+      !target ||
+      target.isTvScreen ||
+      target.isBot ||
+      target.id.startsWith('bot-') ||
+      !target.connected ||
+      target.connectionState !== 'connected' ||
+      target.eliminated ||
+      target.id === params.playerId
+    ) {
+      return {
+        success: false,
+        error: 'Zielspieler ist kein aktiver, verbundener Mitspieler.',
+      };
+    }
+
+    const previousHostId = lobby.hostId;
+    for (const p of lobby.players) {
+      p.isHost = p.id === target.id;
+    }
+    lobby.hostId = target.id;
+    lobby.hostDisconnectDeadline = undefined;
+    this.clearHostTransferTimer(lobby.id);
+
+    this.recordActionId(lobby, params.actionId);
+    lobby.stateVersion += 1;
+    lobby.lastActivityAt = Date.now();
+    this.persistSnapshot();
+
+    return { success: true, lobby, previousHostId, newHost: target };
+  }
+
   public startGame(
     socketIdOrParams:
       | string

@@ -29,7 +29,9 @@ import {
   EVENT_MAX_PAYLOAD_BYTES,
   GameMoveSchema,
   isPayloadWithinLimit,
+  LobbySetVisibilitySchema,
   LobbySimulateSchema,
+  LobbyTransferHostSchema,
   LobbyUpdateProfileSchema,
 } from './socketSchemas.js';
 import type { Player } from '../types/multiplayer.js';
@@ -2420,6 +2422,306 @@ test('Draw & Guess: secretWord und wordChoices werden vor Ratenden und TV gesch�
   const { session } = manager.sessionManager.createSession('u_protected_player');
   assert.equal(manager.sessionManager.hasActiveSessionForPlayer(session.playerId), true);
   assert.equal(manager.sessionManager.hasActiveSessionForPlayer('u_unknown_player'), false);
+
+  manager.clearAllTimers();
+});
+
+test('LobbyManager.setLobbyVisibility: Privat <-> Öffentlich, getPublicLobbies, Nicht-Host & TV-Controller', () => {
+  assert.equal(LobbySetVisibilitySchema.safeParse({ isPrivate: false }).success, true);
+  assert.equal(LobbySetVisibilitySchema.safeParse({ isPrivate: 'yes' }).success, false);
+  assert.equal(EVENT_MAX_PAYLOAD_BYTES['lobby:set-visibility'], 512);
+
+  const manager = new LobbyManager();
+
+  // Standard-Lobby startet privat
+  const created = manager.createLobby({
+    gameId: 'draw-and-guess',
+    isPrivate: true,
+    userProfile: { id: 'u_vis_host', name: 'Host', avatar: {} },
+    socketId: 's_vis_host',
+  });
+  assert.equal(created.success, true);
+  const lobbyId = created.lobby!.id;
+  assert.equal(manager.getPublicLobbies().length, 0);
+
+  manager.joinLobby({
+    lobbyIdOrCode: lobbyId,
+    userProfile: { id: 'u_vis_guest', name: 'Guest', avatar: {} },
+    socketId: 's_vis_guest',
+  });
+
+  // Nicht-Host darf Sichtbarkeit nicht ändern
+  const guestAttempt = manager.setLobbyVisibility({
+    lobbyId,
+    playerId: 'u_vis_guest',
+    isPrivate: false,
+  });
+  assert.equal(guestAttempt.success, false);
+  assert.equal(manager.getPublicLobbies().length, 0);
+
+  // Host schaltet auf öffentlich -> erscheint in getPublicLobbies()
+  const toPublic = manager.setLobbyVisibility({
+    lobbyId,
+    playerId: 'u_vis_host',
+    isPrivate: false,
+    actionId: 'act_vis_public',
+    expectedVersion: created.lobby!.stateVersion,
+  });
+  assert.equal(toPublic.success, true);
+  assert.equal(toPublic.lobby?.isPrivate, false);
+  assert.equal(manager.getPublicLobbies().some((l) => l.id === lobbyId), true);
+
+  // Idempotenz bei gleicher actionId
+  const dupAction = manager.setLobbyVisibility({
+    lobbyId,
+    playerId: 'u_vis_host',
+    isPrivate: true,
+    actionId: 'act_vis_public',
+  });
+  assert.equal(dupAction.success, true);
+  assert.equal(dupAction.duplicate, true);
+  assert.equal(dupAction.lobby?.isPrivate, false);
+
+  // Host schaltet zurück auf privat -> verschwindet aus getPublicLobbies()
+  const toPrivate = manager.setLobbyVisibility({
+    lobbyId,
+    playerId: 'u_vis_host',
+    isPrivate: true,
+  });
+  assert.equal(toPrivate.success, true);
+  assert.equal(toPrivate.lobby?.isPrivate, true);
+  assert.equal(manager.getPublicLobbies().some((l) => l.id === lobbyId), false);
+
+  // TV-Lobby: nur TV-Screen darf Sichtbarkeit schalten
+  const tvCreated = manager.createLobby({
+    gameId: 'roulette',
+    isPrivate: true,
+    isTvMode: true,
+    userProfile: { id: 'u_vis_tv', name: 'TV Screen', avatar: {} },
+    socketId: 's_vis_tv',
+  });
+  assert.equal(tvCreated.success, true);
+  const tvLobbyId = tvCreated.lobby!.id;
+
+  manager.joinLobby({
+    lobbyIdOrCode: tvLobbyId,
+    userProfile: { id: 'u_vis_phone', name: 'Phone', avatar: {} },
+    socketId: 's_vis_phone',
+  });
+
+  const phoneAttempt = manager.setLobbyVisibility({
+    lobbyId: tvLobbyId,
+    playerId: 'u_vis_phone',
+    isPrivate: false,
+  });
+  assert.equal(phoneAttempt.success, false);
+
+  const tvToggle = manager.setLobbyVisibility({
+    lobbyId: tvLobbyId,
+    playerId: 'u_vis_tv',
+    isPrivate: false,
+  });
+  assert.equal(tvToggle.success, true);
+  assert.equal(tvToggle.lobby?.isPrivate, false);
+  assert.equal(manager.getPublicLobbies().some((l) => l.id === tvLobbyId), true);
+
+  // Simulations-Lobby lehnt Sichtbarkeitswechsel ab
+  const sim = manager.createAndStartSimulatedLobby({
+    gameId: 'draw-and-guess',
+    userProfile: { id: 'u_vis_sim', name: 'SimHost', avatar: {} },
+    socketId: 's_vis_sim',
+    botCount: 1,
+  });
+  assert.equal(sim.success, true);
+  sim.lobby!.status = 'waiting';
+  const simAttempt = manager.setLobbyVisibility({
+    lobbyId: sim.lobby!.id,
+    playerId: 'u_vis_sim',
+    isPrivate: false,
+  });
+  assert.equal(simAttempt.success, false);
+
+  manager.clearAllTimers();
+});
+
+test('LobbyManager.transferHost: Sauberer Host-Wechsel sowie Ablehnung bei Bot, Offline, TV-Modus und Nicht-Host', () => {
+  assert.equal(LobbyTransferHostSchema.safeParse({ targetPlayerId: 'u_guest' }).success, true);
+  assert.equal(LobbyTransferHostSchema.safeParse({ targetPlayerId: '' }).success, false);
+  assert.equal(EVENT_MAX_PAYLOAD_BYTES['lobby:transfer-host'], 512);
+
+  const manager = new LobbyManager({ reconnectGraceMs: 40 });
+  const created = manager.createLobby({
+    gameId: 'draw-and-guess',
+    isPrivate: false,
+    userProfile: { id: 'u_th_host', name: 'HostA', avatar: {} },
+    socketId: 's_th_host',
+  });
+  assert.equal(created.success, true);
+  const lobbyId = created.lobby!.id;
+
+  manager.joinLobby({
+    lobbyIdOrCode: lobbyId,
+    userProfile: { id: 'u_th_guest', name: 'GuestB', avatar: {} },
+    socketId: 's_th_guest',
+  });
+  manager.joinLobby({
+    lobbyIdOrCode: lobbyId,
+    userProfile: { id: 'u_th_offline', name: 'OfflineC', avatar: {} },
+    socketId: 's_th_offline',
+  });
+
+  // Nicht-Host darf nicht übertragen
+  const guestAttempt = manager.transferHost({
+    lobbyId,
+    playerId: 'u_th_guest',
+    targetPlayerId: 'u_th_host',
+  });
+  assert.equal(guestAttempt.success, false);
+
+  // Selbst-Transfer abgelehnt
+  const selfAttempt = manager.transferHost({
+    lobbyId,
+    playerId: 'u_th_host',
+    targetPlayerId: 'u_th_host',
+  });
+  assert.equal(selfAttempt.success, false);
+
+  // Disconnected/Offline Spieler abgelehnt
+  manager.handleDisconnect('s_th_offline');
+  const disconnectedAttempt = manager.transferHost({
+    lobbyId,
+    playerId: 'u_th_host',
+    targetPlayerId: 'u_th_offline',
+  });
+  assert.equal(disconnectedAttempt.success, false);
+
+  // Künstlich Bot in Lobby legen -> Bot abgelehnt
+  const rawLobby = manager.getLobbyById(lobbyId)!;
+  rawLobby.players.push({
+    id: 'bot-1',
+    socketId: '',
+    name: 'BOT TEST',
+    avatar: {},
+    isReady: true,
+    isHost: false,
+    connected: true,
+    connectionState: 'connected',
+    isBot: true,
+  });
+  const botAttempt = manager.transferHost({
+    lobbyId,
+    playerId: 'u_th_host',
+    targetPlayerId: 'bot-1',
+  });
+  assert.equal(botAttempt.success, false);
+
+  // Regulärer Transfer an aktiven Gast
+  const transferred = manager.transferHost({
+    lobbyId,
+    playerId: 'u_th_host',
+    targetPlayerId: 'u_th_guest',
+    actionId: 'act_th_1',
+    expectedVersion: rawLobby.stateVersion,
+  });
+  assert.equal(transferred.success, true);
+  assert.equal(transferred.previousHostId, 'u_th_host');
+  assert.equal(transferred.newHost?.id, 'u_th_guest');
+  assert.equal(transferred.lobby?.hostId, 'u_th_guest');
+  assert.equal(transferred.lobby?.players.find((p) => p.id === 'u_th_host')?.isHost, false);
+  assert.equal(transferred.lobby?.players.find((p) => p.id === 'u_th_guest')?.isHost, true);
+
+  // Idempotenz mit gleicher actionId
+  const duplicateTransfer = manager.transferHost({
+    lobbyId,
+    playerId: 'u_th_guest',
+    targetPlayerId: 'u_th_host',
+    actionId: 'act_th_1',
+  });
+  assert.equal(duplicateTransfer.success, true);
+  assert.equal(duplicateTransfer.duplicate, true);
+  assert.equal(duplicateTransfer.lobby?.hostId, 'u_th_guest');
+
+  // Alter Host hat keine Host-Rechte mehr, neuer Host schon
+  assert.equal(
+    manager.setLobbyVisibility({ lobbyId, playerId: 'u_th_host', isPrivate: true }).success,
+    false
+  );
+  assert.equal(
+    manager.setLobbyVisibility({ lobbyId, playerId: 'u_th_guest', isPrivate: true }).success,
+    true
+  );
+
+  // Veraltete expectedVersion und laufendes Spiel werden abgelehnt
+  const staleVersionTransfer = manager.transferHost({
+    lobbyId,
+    playerId: 'u_th_guest',
+    targetPlayerId: 'u_th_host',
+    expectedVersion: 0,
+  });
+  assert.equal(staleVersionTransfer.success, false);
+
+  const staleVersionVis = manager.setLobbyVisibility({
+    lobbyId,
+    playerId: 'u_th_guest',
+    isPrivate: false,
+    expectedVersion: 0,
+  });
+  assert.equal(staleVersionVis.success, false);
+
+  rawLobby.status = 'in_progress';
+  assert.equal(
+    manager.transferHost({
+      lobbyId,
+      playerId: 'u_th_guest',
+      targetPlayerId: 'u_th_host',
+    }).success,
+    false
+  );
+  assert.equal(
+    manager.setLobbyVisibility({
+      lobbyId,
+      playerId: 'u_th_guest',
+      isPrivate: false,
+    }).success,
+    false
+  );
+  rawLobby.status = 'waiting';
+
+  // TV-Modus lehnt Host-Transfer ab
+  const tvCreated = manager.createLobby({
+    gameId: 'roulette',
+    isPrivate: true,
+    isTvMode: true,
+    userProfile: { id: 'u_th_tv', name: 'TV', avatar: {} },
+    socketId: 's_th_tv',
+  });
+  manager.joinLobby({
+    lobbyIdOrCode: tvCreated.lobby!.id,
+    userProfile: { id: 'u_th_phone', name: 'Phone', avatar: {} },
+    socketId: 's_th_phone',
+  });
+  const tvTransfer = manager.transferHost({
+    lobbyId: tvCreated.lobby!.id,
+    playerId: 'u_th_tv',
+    targetPlayerId: 'u_th_phone',
+  });
+  assert.equal(tvTransfer.success, false);
+
+  // Simulations-Lobby lehnt Host-Transfer ab
+  const sim = manager.createAndStartSimulatedLobby({
+    gameId: 'draw-and-guess',
+    userProfile: { id: 'u_th_sim', name: 'SimHost', avatar: {} },
+    socketId: 's_th_sim',
+    botCount: 1,
+  });
+  assert.equal(sim.success, true);
+  sim.lobby!.status = 'waiting';
+  const simTransfer = manager.transferHost({
+    lobbyId: sim.lobby!.id,
+    playerId: 'u_th_sim',
+    targetPlayerId: sim.lobby!.players.find((p) => p.id !== 'u_th_sim')!.id,
+  });
+  assert.equal(simTransfer.success, false);
 
   manager.clearAllTimers();
 });

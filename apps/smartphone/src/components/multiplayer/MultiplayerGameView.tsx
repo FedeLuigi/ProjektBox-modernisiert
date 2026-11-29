@@ -6,6 +6,7 @@ import {
   Avatar,
   BackgroundCometCanvas,
   HeaderStatusOverlay,
+  MatchPodium,
   OpenButton,
   clientGameRegistry,
   getGameStageBgClass,
@@ -173,6 +174,12 @@ export function MultiplayerGameView({
   const isGameOver = gameState?.status === 'won' || gameState?.status === 'draw';
   const isWinner = gameState?.status === 'won' && gameState.winnerId === currentUser.id;
   const isDraw = gameState?.status === 'draw';
+  const hasScores = Boolean(
+    gameState?.scores &&
+      typeof gameState.scores === 'object' &&
+      Object.keys(gameState.scores).length > 0 &&
+      activePlayers.length > 0
+  );
   const isZombieSurvival = lobby.gameId === 'zombie-survival';
   const isGoldMiner = lobby.gameId === 'gold-miner';
   const isFullScreenGame = isZombieSurvival || isGoldMiner;
@@ -182,7 +189,7 @@ export function MultiplayerGameView({
   return (
     <div
       className={`fixed inset-0 z-50 flex w-full flex-col overflow-hidden overflow-x-hidden text-white select-none animate-fade-in ${
-        !isGameOver ? getGameStageBgClass(lobby.gameId) : 'bg-[#1B2B40]'
+        !isGameOver ? getGameStageBgClass(lobby.gameId) : 'bg-[#0B1120]'
       }`}
     >
       {isGameOver && <BackgroundCometCanvas opacity={0.85} />}
@@ -196,10 +203,10 @@ export function MultiplayerGameView({
       >
         {/* 1. OPEN-GALLERY TOP-BAR NUR NOCH BEI GAME-OVER; IM SPIEL SCHWEBENDES MENÜ */}
         {isGameOver && (
-        <header className="game-landscape-header relative grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 mb-2">
+        <header className="game-landscape-header relative grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 mb-2 landscape:mb-1">
           <div className="justify-self-start">
-            <OpenButton size="sm" variant="secondary" onClick={onLeave}>
-              <ArrowLeft className="h-3.5 w-3.5" />
+            <OpenButton size="sm" variant="secondary" onClick={onLeave} className="min-h-[44px]">
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               <span>EXIT</span>
             </OpenButton>
           </div>
@@ -362,10 +369,10 @@ export function MultiplayerGameView({
 
         {/* 2. MITTE: OFFENE ERGEBNIS-BÜHNE ODER SPIELFELD */}
         {isGameOver ? (
-          <main className="mx-auto flex w-full max-w-lg flex-1 min-h-0 flex-col items-center overflow-y-auto px-2 py-2 sm:py-4">
-            <div className="my-auto flex w-full flex-col items-center gap-3 sm:gap-5 text-center animate-fade-in">
+          <main className="mx-auto flex w-full max-w-2xl flex-1 min-h-0 flex-col overflow-y-auto px-2 py-2 sm:py-4 landscape:py-1">
+            <div className="my-auto mx-auto flex w-full flex-col items-center gap-3.5 sm:gap-5 landscape:gap-2.5 text-center animate-fade-in">
               <div className="border-b-2 border-[#F59E0B] px-3 pb-1">
-                <h2 className="font-arcade text-xl sm:text-4xl tracking-wider text-white uppercase">
+                <h2 className="font-arcade text-xl sm:text-4xl landscape:text-lg tracking-wider text-white uppercase">
                   {isWinner ? (
                     <>
                       SIEG<span className="text-[#34D399]">!</span>
@@ -378,62 +385,35 @@ export function MultiplayerGameView({
                 </h2>
               </div>
 
-              {(isStadtLandFluss || isMoneyGame) && (
-                <div className="grid w-full grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-5 max-h-[30vh] sm:max-h-[38vh] overflow-y-auto py-2">
-                  {[...activePlayers]
-                    .sort(
-                      (a, b) =>
-                        (gameState?.scores?.[b.id] ?? 0) - (gameState?.scores?.[a.id] ?? 0)
-                    )
-                    .map((p, idx) => (
-                      <div
-                        key={p.id}
-                        className="flex flex-col items-center gap-2 text-center min-w-0"
-                      >
-                        <div
-                          className={`relative rounded-full ${
-                            p.id === currentUser.id
-                              ? isMoneyGame
-                                ? 'ring-[3px] ring-[#34D399]'
-                                : 'ring-[3px] ring-[#22D3EE]'
-                              : 'ring-2 ring-white/20'
-                          }`}
-                        >
-                          <Avatar config={p.avatar} size={50} />
-                          <span className="absolute -top-1 -left-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#F59E0B] font-arcade text-[10px] text-[#0F172A] ring-2 ring-[#1B2B40]">
-                            #{idx + 1}
-                          </span>
-                        </div>
-                        <span className="font-arcade w-full truncate text-xs text-white uppercase">
-                          {p.name}
-                        </span>
-                        <span className="font-arcade text-xs sm:text-sm text-[#FDE68A]">
-                          {isMoneyGame
-                            ? `${Math.round(gameState?.scores?.[p.id] ?? 0).toLocaleString('de-DE')} €`
-                            : `${String(gameState?.scores?.[p.id] ?? 0)} PKT`}
-                        </span>
-                      </div>
-                    ))}
+              {hasScores && (
+                <div className="w-full max-w-lg">
+                  <MatchPodium
+                    players={activePlayers}
+                    scores={gameState?.scores}
+                    currentUserId={currentUser.id}
+                    isMoneyGame={isMoneyGame}
+                    size="compact"
+                  />
                 </div>
               )}
 
-              <div className="grid w-full grid-cols-2 gap-2 sm:gap-3">
-                <div className="flex flex-col items-center rounded-2xl border border-white/15 bg-white/[0.04] px-3 py-2 sm:px-4 sm:py-3">
+              <div className="grid w-full max-w-md grid-cols-2 gap-2 sm:gap-3">
+                <div className="flex flex-col items-center rounded-2xl border border-white/15 bg-white/[0.04] px-3 py-2 sm:px-4 sm:py-3 landscape:py-1.5">
                   <span className="font-arcade text-[10px] sm:text-[11px] tracking-wider text-[#94A3B8] uppercase">
                     {isMoneyGame ? 'ENDGUTHABEN' : 'PUNKTE'}
                   </span>
-                  <span className="font-arcade mt-0.5 sm:mt-1 text-lg sm:text-2xl text-[#FDE68A]">
+                  <span className="font-arcade mt-0.5 sm:mt-1 text-lg sm:text-2xl landscape:text-base text-[#FDE68A] tabular-nums">
                     {isMoneyGame
                       ? `${Math.round(gameState?.scores?.[currentUser.id] ?? 0).toLocaleString('de-DE')} €`
                       : String(gameState?.scores?.[currentUser.id] ?? (isWinner ? 1 : 0))}
                   </span>
                 </div>
 
-                <div className="flex flex-col items-center rounded-2xl border border-white/15 bg-white/[0.04] px-3 py-2 sm:px-4 sm:py-3">
+                <div className="flex flex-col items-center rounded-2xl border border-white/15 bg-white/[0.04] px-3 py-2 sm:px-4 sm:py-3 landscape:py-1.5">
                   <span className="font-arcade text-[10px] sm:text-[11px] tracking-wider text-[#94A3B8] uppercase">
                     {isDrawAndGuess && gameState?.secretWord ? 'GESUCHTES WORT' : 'REVANCHE'}
                   </span>
-                  <span className="font-arcade mt-0.5 sm:mt-1 text-sm sm:text-xl text-white truncate max-w-full">
+                  <span className="font-arcade mt-0.5 sm:mt-1 text-sm sm:text-xl landscape:text-sm text-white truncate max-w-full tabular-nums">
                     {isDrawAndGuess && gameState?.secretWord
                       ? gameState.secretWord
                       : `${lobby.rematchVotes.length}/${activePlayers.length} BEREIT`}
@@ -441,12 +421,12 @@ export function MultiplayerGameView({
                 </div>
               </div>
 
-              <div className="flex w-full max-w-sm flex-col-reverse sm:flex-row items-center gap-3">
+              <div className="flex w-full max-w-md flex-col-reverse sm:flex-row landscape:flex-row items-center gap-2.5 sm:gap-3">
                 <OpenButton
                   size="lg"
                   variant="rose"
                   onClick={onLeave}
-                  className="w-full sm:flex-1"
+                  className="min-h-[48px] h-12 w-full sm:flex-1 landscape:flex-1"
                 >
                   ZURÜCK ZUM MENÜ
                 </OpenButton>
@@ -456,9 +436,9 @@ export function MultiplayerGameView({
                   variant="primary"
                   disabled={hasVotedRematch || isConnectionBlocked}
                   onClick={handleRematch}
-                  className="sm:flex-1"
+                  className="min-h-[48px] h-12 sm:flex-1 landscape:flex-1"
                 >
-                  <RotateCcw className="h-4 w-4" />
+                  <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>{hasVotedRematch ? 'WARTE...' : 'REVANCHE'}</span>
                 </OpenButton>
               </div>

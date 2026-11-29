@@ -39,3 +39,7 @@ export const GAMES: Game[] = GAMES_CATALOG_META.map((meta) => ({
   ...meta,
   icon: GAME_ICONS[meta.id] || Palette,
 }));
+
+export function getAllGames(): Game[] {
+  return GAMES;
+}

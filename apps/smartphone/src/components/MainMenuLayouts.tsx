@@ -208,7 +208,7 @@ export function OpenGalleryLayout({
                 <QrCode className="h-4 w-4 shrink-0" aria-hidden="true" />
               )}
               <span className="leading-tight text-center">
-                {hasActiveLobby ? 'AKTIVE LOBBY ÖFFNEN' : 'CODE / QR BEITRETEN'}
+                {hasActiveLobby ? 'AKTIVE LOBBY ÖFFNEN' : 'RÄUME & CODE'}
               </span>
             </button>
           )}
@@ -226,12 +226,15 @@ export function OpenGalleryLayout({
         </div>
       )}
 
-      {/* Filter-Tabs links & adaptive Suchleiste rechts auf klarer Baseline (bricht < 540px sauber um) */}
+      {/* Filter-Tabs links (einzeilig ohne Umbruch) & adaptive Suchleiste rechts auf klarer Baseline */}
       <div
         ref={barRef}
         className="flex w-full shrink-0 flex-wrap min-[540px]:flex-nowrap items-center justify-between gap-x-2.5 gap-y-1 sm:gap-3"
       >
-        <div className="no-scrollbar flex min-w-0 flex-1 flex-wrap min-[540px]:flex-nowrap items-center gap-x-3.5 gap-y-0.5 sm:gap-x-4 lg:gap-x-5 min-[540px]:overflow-x-auto">
+        <nav
+          aria-label="Spielefilter"
+          className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-x-3 sm:gap-x-4 lg:gap-x-5 overflow-x-auto px-0.5"
+        >
           {SECTION_ITEMS.map((item) => {
             const active = activeSection === item.id;
             const count = filterCounts[item.id] ?? 0;
@@ -241,12 +244,12 @@ export function OpenGalleryLayout({
                 type="button"
                 aria-pressed={active}
                 onClick={() => onSelectSection(item.id)}
-                className={`font-arcade relative inline-flex min-h-[44px] landscape:min-h-[40px] shrink-0 items-center text-[11px] sm:text-xs lg:text-sm tracking-wide uppercase transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24] ${
+                className={`font-arcade relative inline-flex min-h-[44px] landscape:min-h-[40px] shrink-0 items-center whitespace-nowrap text-[11px] sm:text-xs lg:text-sm tracking-wide uppercase transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24] ${
                   active ? 'text-[#FDE68A]' : 'text-[#94A3B8] hover:text-white'
                 }`}
               >
                 <span>{item.shortLabel}</span>
-                {count > 0 && <span className="ml-1 opacity-75">({count})</span>}
+                {count > 0 && <span className="ml-1 tabular-nums opacity-75">({count})</span>}
                 {active && (
                   <span
                     aria-hidden="true"
@@ -256,7 +259,7 @@ export function OpenGalleryLayout({
               </button>
             );
           })}
-        </div>
+        </nav>
 
         <AdaptiveSearchBar
           searchQuery={searchQuery}

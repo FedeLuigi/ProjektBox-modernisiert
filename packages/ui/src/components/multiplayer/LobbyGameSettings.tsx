@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useId, useState } from 'react';
 import {
   ArrowLeft,
   ChevronDown,
@@ -50,11 +50,11 @@ function SettingRow({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/15 py-3.5 lg:py-4">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/12 py-4 lg:py-5">
       <div className="flex items-center gap-3.5 min-w-0 shrink-0">
-        <div className="flex h-10 w-10 lg:h-11 lg:w-11 shrink-0 items-center justify-center rounded-xl border border-[#F59E0B]/50 bg-[#F59E0B]/15 text-[#FDE68A]">
+        <span className="flex shrink-0 items-center justify-center text-[#FBBF24]" aria-hidden="true">
           {icon}
-        </div>
+        </span>
         <div className="min-w-0">
           <div className="font-arcade text-sm lg:text-base tracking-wider text-white uppercase">
             {label}
@@ -85,11 +85,11 @@ function SettingToggleRow({
   onToggle: (next: boolean) => void;
 }) {
   return (
-    <div className="flex w-full items-center justify-between gap-4 border-b border-white/15 py-3.5 lg:py-4">
+    <div className="flex w-full items-center justify-between gap-4 border-b border-white/12 py-4 lg:py-5">
       <div className="flex items-center gap-3.5 min-w-0">
-        <div className="flex h-10 w-10 lg:h-11 lg:w-11 shrink-0 items-center justify-center rounded-xl border border-[#F59E0B]/50 bg-[#F59E0B]/15 text-[#FDE68A]">
+        <span className="flex shrink-0 items-center justify-center text-[#FBBF24]" aria-hidden="true">
           {icon}
-        </div>
+        </span>
         <div className="min-w-0">
           <div className="font-arcade text-sm lg:text-base tracking-wider text-white uppercase">
             {label}
@@ -105,15 +105,19 @@ function SettingToggleRow({
         aria-checked={enabled}
         disabled={disabled}
         onClick={() => onToggle(!enabled)}
-        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-          enabled ? 'border-[#F59E0B] bg-[#F59E0B]' : 'border-white/20 bg-white/10'
-        }`}
+        className="inline-flex min-h-[44px] items-center justify-center px-1 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
       >
         <span
-          className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
-            enabled ? 'translate-x-6' : 'translate-x-1'
+          className={`relative inline-flex h-7 w-12 items-center rounded-full border transition-colors ${
+            enabled ? 'border-[#F59E0B] bg-[#F59E0B]' : 'border-white/20 bg-white/10'
           }`}
-        />
+        >
+          <span
+            className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+              enabled ? 'translate-x-6' : 'translate-x-1'
+            }`}
+          />
+        </span>
       </button>
     </div>
   );
@@ -342,10 +346,10 @@ export function LobbyGameSettings({
 
               <div className="flex flex-col">
                 {customWordsEnabled ? (
-                  <div className="flex items-center gap-3.5 border-b border-white/15 py-4 text-left">
-                    <div className="flex h-10 w-10 lg:h-11 lg:w-11 shrink-0 items-center justify-center rounded-xl border border-[#34D399]/50 bg-[#10B981]/15 text-[#6EE7B7]">
+                  <div className="flex items-center gap-3.5 border-b border-white/12 py-4 lg:py-5 text-left">
+                    <span className="flex shrink-0 items-center justify-center text-[#34D399]" aria-hidden="true">
                       <Pencil className="h-5 w-5" />
-                    </div>
+                    </span>
                     <div>
                       <div className="font-arcade text-sm lg:text-base tracking-wider text-white uppercase">
                         EIGENE WÖRTER AKTIV
@@ -442,10 +446,10 @@ export function LobbyGameSettings({
 
               <div className="flex flex-col">
                 {customWordsEnabled ? (
-                  <div className="flex items-center gap-3.5 border-b border-white/15 py-4 text-left">
-                    <div className="flex h-10 w-10 lg:h-11 lg:w-11 shrink-0 items-center justify-center rounded-xl border border-[#34D399]/50 bg-[#10B981]/15 text-[#6EE7B7]">
+                  <div className="flex items-center gap-3.5 border-b border-white/12 py-4 lg:py-5 text-left">
+                    <span className="flex shrink-0 items-center justify-center text-[#34D399]" aria-hidden="true">
                       <Pencil className="h-5 w-5" />
-                    </div>
+                    </span>
                     <div>
                       <div className="font-arcade text-sm lg:text-base tracking-wider text-white uppercase">
                         REIHUM EIGENE KATEGORIEN
@@ -679,7 +683,7 @@ interface LobbyOptionsModalProps {
 }
 
 /**
- * Vollbild-Menü für Spieloptionen im einheitlichen Design der App-Modals.
+ * Vollbild-Menü für Spieloptionen im #0B1120 Obsidian-Slate Open-Design.
  */
 export function LobbyOptionsModal({
   isOpen,
@@ -690,46 +694,64 @@ export function LobbyOptionsModal({
   onUpdate,
   onClose,
 }: LobbyOptionsModalProps) {
+  const headingId = useId();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Spieloptionen"
+      aria-labelledby={headingId}
       data-tv-scope="modal"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex w-full flex-col items-center justify-between overflow-y-auto overflow-x-hidden overscroll-contain bg-[#0F172A]/88 pt-[calc(14px+env(safe-area-inset-top,0px))] pb-[calc(14px+env(safe-area-inset-bottom,0px))] pl-[max(16px,env(safe-area-inset-left,0px))] pr-[max(16px,env(safe-area-inset-right,0px))] sm:pt-[calc(28px+env(safe-area-inset-top,0px))] sm:pb-[calc(28px+env(safe-area-inset-bottom,0px))] sm:pl-[max(32px,env(safe-area-inset-left,0px))] sm:pr-[max(32px,env(safe-area-inset-right,0px))] backdrop-blur-md select-none animate-fade-in"
+      className="fixed inset-0 z-50 flex w-full flex-col overflow-y-auto overflow-x-hidden overscroll-contain bg-[#0B1120]/94 pt-[calc(14px+env(safe-area-inset-top,0px))] pb-[calc(14px+env(safe-area-inset-bottom,0px))] pl-[max(16px,env(safe-area-inset-left,0px))] pr-[max(16px,env(safe-area-inset-right,0px))] sm:pt-[calc(28px+env(safe-area-inset-top,0px))] sm:pb-[calc(28px+env(safe-area-inset-bottom,0px))] sm:pl-[max(32px,env(safe-area-inset-left,0px))] sm:pr-[max(32px,env(safe-area-inset-right,0px))] backdrop-blur-md select-none animate-fade-in"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex flex-1 min-h-0 w-full max-w-6xl flex-col justify-between"
+        className="mx-auto flex flex-1 min-h-0 w-full max-w-6xl flex-col justify-between gap-6"
       >
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-3 shrink-0">
           <button
             type="button"
             data-tv-autofocus="true"
             onClick={onClose}
-            className="font-arcade inline-flex h-9 lg:h-11 items-center gap-2 rounded-xl border border-white/25 bg-white/[0.06] px-3.5 lg:px-4 text-xs lg:text-sm tracking-wider text-white uppercase hover:bg-white/15 cursor-pointer active:scale-95"
+            className="font-arcade inline-flex min-h-[44px] h-11 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 text-xs lg:text-sm tracking-wider text-white uppercase transition-colors hover:bg-white/12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24] cursor-pointer active:scale-95"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>ZURÜCK</span>
           </button>
 
           {!isHost && (
-            <span className="font-arcade inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-[10px] text-[#94A3B8] uppercase">
-              <Lock className="h-3 w-3" />
+            <span className="font-arcade inline-flex min-h-[32px] items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.04] px-3 py-1 text-[11px] text-[#94A3B8] uppercase">
+              <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>NUR HOST</span>
             </span>
           )}
         </div>
 
-        <div className="my-auto mx-auto flex w-full max-w-5xl flex-col items-center gap-5 sm:gap-8 px-2 sm:px-6 py-4">
-          <div className="flex flex-col items-center gap-1.5 text-center">
-            <div className="border-b-2 border-[#F59E0B] px-4 pb-1.5">
-              <h2 className="font-arcade text-2xl sm:text-3xl lg:text-4xl tracking-wider text-white uppercase">
+        <div className="my-auto mx-auto flex w-full max-w-5xl flex-col items-center gap-6 sm:gap-9 px-2 sm:px-6 py-4">
+          <div className="flex flex-col items-center gap-2 text-center">
+            <div className="border-b-2 border-[#F59E0B] px-5 pb-1.5">
+              <h1
+                id={headingId}
+                className="font-arcade text-2xl sm:text-3xl lg:text-4xl tracking-wider text-white uppercase"
+              >
                 SPIELOPTIONEN
-              </h2>
+              </h1>
             </div>
             {gameTitle && (
               <p className="font-arcade text-xs sm:text-sm lg:text-base tracking-wider text-[#94A3B8] uppercase">
@@ -754,7 +776,7 @@ export function LobbyOptionsModal({
           </div>
         </div>
 
-        <div className="h-4" />
+        <div className="h-2 shrink-0" />
       </div>
     </div>
   );

@@ -12,10 +12,12 @@ import {
   LobbyListSchema,
   LobbyReadySchema,
   LobbyReconnectSchema,
+  LobbySetVisibilitySchema,
   LobbySimulateSchema,
   LobbyStartSchema,
   LobbySwitchGameSchema,
   LobbySwitchModeSchema,
+  LobbyTransferHostSchema,
   LobbyUpdateProfileSchema,
   LobbyUpdateSettingsSchema,
   SessionPingSchema,
@@ -724,6 +726,132 @@ export function registerSocketHandlers(
           callback?.({ success: true, lobby: safeLobby });
         } catch (err: any) {
           callback?.({ success: false, error: err?.message || 'Fehler beim Spielwechsel.' });
+        }
+      }
+    );
+
+    // 4b-3. Sichtbarkeit der Lobby umschalten (Privat <-> Öffentlich)
+    socket.on(
+      SOCKET_EVENTS.LOBBY_SET_VISIBILITY,
+      async (
+        data: unknown,
+        callback?: (res: { success: boolean; lobby?: any; error?: string }) => void
+      ) => {
+        if (socket.data.superseded) {
+          return callback?.({ success: false, error: 'Veraltete Sitzung.' });
+        }
+        if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.LOBBY_SET_VISIBILITY))) {
+          return callback?.({ success: false, error: 'Zu viele Sichtbarkeitswechsel. Bitte kurz warten.' });
+        }
+        if (!isPayloadWithinLimit(data, EVENT_MAX_PAYLOAD_BYTES[SOCKET_EVENTS.LOBBY_SET_VISIBILITY])) {
+          return callback?.({ success: false, error: 'Anfrage zu groß.' });
+        }
+        const parsed = LobbySetVisibilitySchema.safeParse(data);
+        if (!parsed.success) {
+          return callback?.({ success: false, error: 'Ungültige Sichtbarkeitsangabe.' });
+        }
+        try {
+          const currentLobby = manager.getLobbyBySocket(socket.id);
+          const currentPlayer = manager.getPlayerBySocket(socket.id);
+          if (!currentLobby || !currentPlayer) {
+            return callback?.({ success: false, error: 'Nicht in einer Lobby.' });
+          }
+
+          const { lobby, duplicate, error } = manager.setLobbyVisibility({
+            lobbyId: currentLobby.id,
+            playerId: currentPlayer.id,
+            isPrivate: parsed.data.isPrivate,
+            actionId: parsed.data.actionId,
+            expectedVersion: parsed.data.expectedVersion,
+          });
+          if (error || !lobby) {
+            return callback?.({
+              success: false,
+              error: error || 'Sichtbarkeit konnte nicht geändert werden.',
+            });
+          }
+
+          const safeLobby = sanitizeLobbyForClient(lobby, currentPlayer.id);
+          if (!duplicate) {
+            emitLobbyEventPerViewer(lobby, SOCKET_EVENTS.LOBBY_UPDATED, (scopedLobby) => ({
+              lobby: scopedLobby,
+            }));
+            io.emit(SOCKET_EVENTS.LOBBY_LIST_UPDATED, { gameId: lobby.gameId });
+          }
+          callback?.({ success: true, lobby: safeLobby });
+        } catch (err: any) {
+          callback?.({
+            success: false,
+            error: err?.message || 'Fehler beim Ändern der Sichtbarkeit.',
+          });
+        }
+      }
+    );
+
+    // 4b-4. Host-Rolle explizit an einen aktiven Mitspieler übertragen
+    socket.on(
+      SOCKET_EVENTS.LOBBY_TRANSFER_HOST,
+      async (
+        data: unknown,
+        callback?: (res: { success: boolean; lobby?: any; error?: string }) => void
+      ) => {
+        if (socket.data.superseded) {
+          return callback?.({ success: false, error: 'Veraltete Sitzung.' });
+        }
+        if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.LOBBY_TRANSFER_HOST))) {
+          return callback?.({ success: false, error: 'Zu viele Host-Wechsel. Bitte kurz warten.' });
+        }
+        if (!isPayloadWithinLimit(data, EVENT_MAX_PAYLOAD_BYTES[SOCKET_EVENTS.LOBBY_TRANSFER_HOST])) {
+          return callback?.({ success: false, error: 'Anfrage zu groß.' });
+        }
+        const parsed = LobbyTransferHostSchema.safeParse(data);
+        if (!parsed.success) {
+          return callback?.({ success: false, error: 'Ungültige Zielspieler-ID.' });
+        }
+        try {
+          const currentLobby = manager.getLobbyBySocket(socket.id);
+          const currentPlayer = manager.getPlayerBySocket(socket.id);
+          if (!currentLobby || !currentPlayer) {
+            return callback?.({ success: false, error: 'Nicht in einer Lobby.' });
+          }
+
+          const { lobby, duplicate, previousHostId, newHost, error } = manager.transferHost({
+            lobbyId: currentLobby.id,
+            playerId: currentPlayer.id,
+            targetPlayerId: parsed.data.targetPlayerId,
+            actionId: parsed.data.actionId,
+            expectedVersion: parsed.data.expectedVersion,
+          });
+          if (error || !lobby) {
+            return callback?.({
+              success: false,
+              error: error || 'Host-Rolle konnte nicht übertragen werden.',
+            });
+          }
+
+          const safeLobby = sanitizeLobbyForClient(lobby, currentPlayer.id);
+          if (!duplicate) {
+            if (newHost && previousHostId) {
+              emitLobbyEventPerViewer(lobby, SOCKET_EVENTS.LOBBY_HOST_CHANGED, (scopedLobby) => ({
+                lobby: scopedLobby,
+                newHostId: newHost.id,
+                newHostName: newHost.name,
+                previousHostId,
+                reason: 'host_transferred',
+              }));
+            }
+            emitLobbyEventPerViewer(lobby, SOCKET_EVENTS.LOBBY_UPDATED, (scopedLobby) => ({
+              lobby: scopedLobby,
+              message: newHost ? `${newHost.name} ist jetzt der neue Host.` : undefined,
+            }));
+            io.emit(SOCKET_EVENTS.LOBBY_LIST_UPDATED, { gameId: lobby.gameId });
+          }
+          callback?.({ success: true, lobby: safeLobby });
+        } catch (err: any) {
+          callback?.({
+            success: false,
+            error: err?.message || 'Fehler bei der Host-Übergabe.',
+          });
         }
       }
     );

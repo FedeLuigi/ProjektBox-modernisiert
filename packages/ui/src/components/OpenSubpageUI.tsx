@@ -49,7 +49,7 @@ export function OpenButton({
   return (
     <button
       type={type}
-      className={`font-arcade inline-flex items-center justify-center gap-2 tracking-wider uppercase transition-colors cursor-pointer active:scale-[0.98] disabled:opacity-45 disabled:shadow-none disabled:cursor-not-allowed disabled:active:scale-100 ${
+      className={`font-arcade inline-flex items-center justify-center gap-2 tracking-wider uppercase transition-colors cursor-pointer active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24] disabled:opacity-45 disabled:shadow-none disabled:cursor-not-allowed disabled:active:scale-100 ${
         BUTTON_VARIANTS[variant]
       } ${BUTTON_SIZES[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
       {...rest}

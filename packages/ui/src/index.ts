@@ -21,5 +21,7 @@ export * from './components/ArcadeHudElements';
 export * from './components/SettingsSheet';
 export * from './components/multiplayer/ConnectionStatusBadge';
 export * from './components/multiplayer/LobbyGameSettings';
+export * from './components/multiplayer/LobbyGameSwitcherModal';
 export * from './components/multiplayer/LobbyPlayersGrid';
+export * from './components/multiplayer/MatchPodium';
 export * from './components/multiplayer/SimulationModal';

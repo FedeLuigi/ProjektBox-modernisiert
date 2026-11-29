@@ -1,10 +1,11 @@
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, Clock, Loader2, LogOut, Menu, Pencil, Play, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import type { Lobby } from '@projektbox/shared/types';
 import {
   Avatar,
   BackgroundCometCanvas,
   HeaderStatusOverlay,
+  MatchPodium,
   OpenButton,
   clientGameRegistry,
   getGameStageBgClass,
@@ -26,6 +27,13 @@ export function TvGameView({
   const [rematchRequested, setRematchRequested] = useState(false);
   const [isZombieMenuOpen, setIsZombieMenuOpen] = useState(false);
   const [isGameMenuOpen, setIsGameMenuOpen] = useState(false);
+
+  const gameMenuHeadingId = useId();
+  const zombieMenuHeadingId = useId();
+  const gameOverHeadingId = useId();
+  const stageContainerRef = useRef<HTMLDivElement | null>(null);
+  const wasMenuOpenRef = useRef(false);
+  const lastFocusedBeforeMenuRef = useRef<HTMLElement | null>(null);
 
   const gameState = lobby.gameState;
   const isDrawAndGuess = lobby.gameId === 'draw-and-guess';
@@ -114,154 +122,136 @@ export function TvGameView({
     }
   };
 
+  const hasOpenMenu = !isGameOver && (isGameMenuOpen || isZombieMenuOpen);
+  const hasActiveDialog = isGameOver || hasOpenMenu;
+
+  // TV-Fokus beim Öffnen/Schließen von Spielmenüs und beim Spielende-Overlay sauber führen
+  useEffect(() => {
+    if (isGameOver) {
+      wasMenuOpenRef.current = false;
+      lastFocusedBeforeMenuRef.current = null;
+      const timer = window.setTimeout(() => {
+        const dialogs = Array.from(
+          document.querySelectorAll<HTMLElement>('[role="dialog"][data-tv-scope="modal"]')
+        ).filter((el) => !el.closest('[inert]') && !el.closest('[aria-hidden="true"]'));
+        const topDialog = dialogs[dialogs.length - 1];
+        if (!topDialog) return;
+        const target =
+          topDialog.querySelector<HTMLElement>('[data-tv-autofocus="true"]:not([disabled])') ||
+          topDialog.querySelector<HTMLElement>('button:not([disabled])');
+        target?.focus({ preventScroll: true });
+      }, 40);
+      return () => window.clearTimeout(timer);
+    }
+
+    if (hasOpenMenu) {
+      if (!wasMenuOpenRef.current) {
+        const active = document.activeElement;
+        lastFocusedBeforeMenuRef.current = active instanceof HTMLElement ? active : null;
+        wasMenuOpenRef.current = true;
+      }
+      const timer = window.setTimeout(() => {
+        const dialogs = Array.from(
+          document.querySelectorAll<HTMLElement>('[role="dialog"][data-tv-scope="modal"]')
+        ).filter((el) => !el.closest('[inert]') && !el.closest('[aria-hidden="true"]'));
+        const topDialog = dialogs[dialogs.length - 1];
+        if (!topDialog) return;
+        const target =
+          topDialog.querySelector<HTMLElement>('[data-tv-autofocus="true"]:not([disabled])') ||
+          topDialog.querySelector<HTMLElement>('button:not([disabled])');
+        target?.focus({ preventScroll: true });
+      }, 40);
+      return () => window.clearTimeout(timer);
+    }
+
+    if (wasMenuOpenRef.current) {
+      wasMenuOpenRef.current = false;
+      const prev = lastFocusedBeforeMenuRef.current;
+      lastFocusedBeforeMenuRef.current = null;
+      const timer = window.setTimeout(() => {
+        if (prev && prev.isConnected && !(prev as HTMLButtonElement).disabled) {
+          prev.focus({ preventScroll: true });
+          return;
+        }
+        const fallback = stageContainerRef.current?.querySelector<HTMLElement>(
+          'button:not([disabled])'
+        );
+        fallback?.focus({ preventScroll: true });
+      }, 30);
+      return () => window.clearTimeout(timer);
+    }
+  }, [hasOpenMenu, isGameOver]);
+
+  // Escape / TV-Zurück schließt zuerst das geöffnete TV-Spielmenü statt den TV-Screen zu verlassen
+  useEffect(() => {
+    if (!hasOpenMenu) return;
+
+    const handleCaptureKeyDown = (e: KeyboardEvent) => {
+      const active = document.activeElement;
+      const isTextInput =
+        active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
+      const isBack =
+        e.key === 'Escape' ||
+        e.key === 'GoBack' ||
+        e.key === 'BrowserBack' ||
+        e.keyCode === 27 ||
+        e.keyCode === 10009 ||
+        e.keyCode === 461 ||
+        ((e.key === 'Backspace' || e.keyCode === 8) && !isTextInput);
+
+      if (!isBack) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (isGameMenuOpen) {
+        setIsGameMenuOpen(false);
+      } else if (isZombieMenuOpen) {
+        setIsZombieMenuOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleCaptureKeyDown, true);
+    return () => window.removeEventListener('keydown', handleCaptureKeyDown, true);
+  }, [hasOpenMenu, isGameMenuOpen, isZombieMenuOpen]);
+
   const BoardComponent = clientGameRegistry.get(lobby.gameId);
 
   return (
     <div
       data-tv-scope="modal"
       className={`fixed inset-0 z-50 flex w-full flex-col justify-between overflow-hidden text-white select-none animate-fade-in ${
-        !isGameOver ? getGameStageBgClass(lobby.gameId) : 'bg-[#1B2B40]'
+        !isGameOver ? getGameStageBgClass(lobby.gameId) : 'bg-[#0B1120]'
       }`}
     >
       {isGameOver && <BackgroundCometCanvas opacity={0.85} />}
 
       <div
-        className={
+        ref={stageContainerRef}
+        inert={hasActiveDialog}
+        aria-hidden={hasActiveDialog}
+        className={`${
           isFullScreenGame || isRoulette || isStadtLandFluss || isDrawAndGuess
             ? 'relative z-10 flex flex-1 min-h-0 w-full h-full flex-col justify-between'
             : 'safe-tv-shell relative z-10 flex flex-1 min-h-0 w-full flex-col justify-between max-w-[1600px] mx-auto px-4 lg:px-8 py-3'
-        }
+        } ${hasActiveDialog ? 'pointer-events-none' : ''}`}
       >
-        {/* 1. TV-KOPFZEILE NUR NOCH IM GAME-OVER-SCREEN; IM SPIEL SCHWEBENDES MENÜ */}
-        {isGameOver && (
-        <header className="relative flex flex-col sm:grid sm:grid-cols-[1fr_auto_1fr] shrink-0 items-center gap-3 pb-2.5">
-          <div className="flex w-full sm:w-auto min-w-0 items-center justify-between sm:justify-start gap-3">
-            <OpenButton size="md" variant="secondary" onClick={onLeave} className="shrink-0 whitespace-nowrap">
-              <ArrowLeft className="h-4 w-4 shrink-0" />
-              <span>EXIT TV</span>
-            </OpenButton>
-
-            {isStadtLandFluss && !isGameOver && (
-              <span className="font-arcade hidden lg:inline text-xs tracking-wider text-[#67E8F9] uppercase truncate">
-                {gameState?.letter ? `BUCHSTABE ${gameState.letter}` : 'KATEGORIENWAHL'}
-              </span>
-            )}
-
-            {isRoulette && !isGameOver && (
-              <span className="font-arcade hidden md:inline text-xs tracking-wider text-[#6EE7B7] uppercase truncate">
-                RUNDE {gameState?.round || 1}/{gameState?.maxRounds || 5}
-              </span>
-            )}
-
-            {isTexasHoldem && !isGameOver && (
-              <span className="font-arcade hidden md:inline text-xs tracking-wider text-[#FBBF24] uppercase truncate">
-                HAND {gameState?.handNumber || 1}/{gameState?.maxHands || 10}
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center justify-center px-2 text-center">
-            <div className="border-b-2 border-[#F59E0B] px-2 pb-0.5">
-              <span className="font-arcade block whitespace-nowrap text-lg sm:text-xl lg:text-2xl tracking-wider text-white uppercase">
-                {gameTitle || lobby.name}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex w-full sm:w-auto min-w-0 items-center justify-end gap-2.5">
-            {isMoneyGame &&
-              !isGameOver &&
-              !isRoundOver &&
-              (!isRoulette || gameState?.phase === 'betting') && (
-                <span className="font-arcade shrink-0 rounded-xl border border-white/20 bg-white/[0.06] px-3.5 py-1.5 text-sm lg:text-base text-white">
-                  {timeLeft} S
-                </span>
-              )}
-            <HeaderStatusOverlay
-              lobby={lobby}
-              showWhenConnected
-              connectedClassName="hidden lg:block shrink-0"
-              onExitExpired={onLeave}
-            />
-            <span className="font-arcade shrink-0 rounded-xl border border-[#F59E0B]/55 bg-[#F59E0B]/15 px-3.5 py-1.5 text-sm lg:text-base tracking-widest text-[#FDE68A] uppercase">
-              {lobby.code}
-            </span>
-          </div>
-        </header>
-        )}
-
         {/* Schwebendes TV-Menü für alle Standard-/Party-/Casino-Spiele */}
         {!isFullScreenGame && !isGameOver && (
-          <>
-            <button
-              type="button"
-              onClick={() => setIsGameMenuOpen(true)}
-              aria-label="Spielmenü öffnen"
-              className={`fixed top-[max(0.75rem,calc(env(safe-area-inset-top,0px)+0.5rem))] left-[max(0.75rem,calc(env(safe-area-inset-left,0px)+0.5rem))] z-40 inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs tracking-wider uppercase shadow-lg backdrop-blur-md transition-colors cursor-pointer ${
-                isRoulette
-                  ? 'border-[#D4AF37]/75 bg-[#240A05]/90 font-serif font-bold text-amber-100 hover:border-[#FDE047] hover:text-[#FEF08A]'
-                  : isStadtLandFluss || isDrawAndGuess
-                    ? 'border-[#1E3A8A]/35 bg-[#FAF6EE]/92 font-serif font-bold text-[#1E293B] hover:border-[#1E3A8A]'
-                    : 'border-white/20 bg-[#0F172A]/80 font-arcade text-white hover:border-[#FBBF24] hover:text-[#FDE68A]'
-              }`}
-            >
-              <Menu className="h-4 w-4 text-[#FBBF24]" />
-              <span>MENÜ</span>
-            </button>
-
-            {isGameMenuOpen && (
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-label="TV-Spielmenü"
-                onClick={() => setIsGameMenuOpen(false)}
-                className="fixed inset-0 z-50 flex items-center justify-center bg-[#030712]/80 p-6 backdrop-blur-md animate-fade-in"
-              >
-                <div
-                  onClick={(e) => e.stopPropagation()}
-                  className="w-full max-w-md rounded-3xl border border-white/15 bg-[#0F172A]/95 p-6 shadow-2xl"
-                >
-                  <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-                    <div>
-                      <div className="font-arcade text-lg text-white uppercase">
-                        {gameTitle || lobby.name}
-                      </div>
-                      <div className="font-arcade text-xs text-[#FDE68A] uppercase">
-                        RAUMCODE: {lobby.code}
-                      </div>
-                    </div>
-                    <HeaderStatusOverlay
-                      lobby={lobby}
-                      showWhenConnected
-                      onExitExpired={onLeave}
-                    />
-                  </div>
-
-                  <div className="flex flex-col gap-3">
-                    <OpenButton
-                      size="lg"
-                      variant="primary"
-                      fullWidth
-                      data-tv-autofocus="true"
-                      onClick={() => setIsGameMenuOpen(false)}
-                    >
-                      <Play className="h-4 w-4 fill-current" />
-                      <span>WEITER SPIELEN</span>
-                    </OpenButton>
-                    <OpenButton
-                      size="lg"
-                      variant="rose"
-                      fullWidth
-                      onClick={onLeave}
-                    >
-                      <LogOut className="h-4 w-4" />
-                      <span>EXIT TV</span>
-                    </OpenButton>
-                  </div>
-                </div>
-              </div>
-            )}
-          </>
+          <button
+            type="button"
+            onClick={() => setIsGameMenuOpen(true)}
+            aria-label="Spielmenü öffnen"
+            className={`fixed top-[max(0.75rem,calc(env(safe-area-inset-top,0px)+0.5rem))] left-[max(0.75rem,calc(env(safe-area-inset-left,0px)+0.5rem))] z-40 inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs tracking-wider uppercase shadow-lg backdrop-blur-md transition-colors cursor-pointer ${
+              isRoulette
+                ? 'border-[#D4AF37]/75 bg-[#240A05]/90 font-serif font-bold text-amber-100 hover:border-[#FDE047] hover:text-[#FEF08A]'
+                : isStadtLandFluss || isDrawAndGuess
+                  ? 'border-[#1E3A8A]/35 bg-[#FAF6EE]/92 font-serif font-bold text-[#1E293B] hover:border-[#1E3A8A]'
+                  : 'border-white/20 bg-[#0B1120]/85 font-arcade text-white hover:border-[#FBBF24] hover:text-[#FDE68A]'
+            }`}
+          >
+            <Menu className="h-4 w-4 text-[#FBBF24]" aria-hidden="true" />
+            <span>MENÜ</span>
+          </button>
         )}
 
         {/* Schwebender EXIT-TV-Button im Vollbild-Gold-Miner */}
@@ -271,65 +261,21 @@ export function TvGameView({
             onClick={onLeave}
             className="font-goldminer fixed bottom-[max(1rem,calc(env(safe-area-inset-bottom,0px)+0.75rem))] left-[max(1rem,calc(env(safe-area-inset-left,0px)+0.75rem))] z-40 inline-flex items-center gap-2 rounded-xl border-2 border-[#78350F] bg-[#B45309]/90 px-3.5 py-2 text-sm text-amber-100 shadow-lg backdrop-blur-sm hover:bg-[#92400E] cursor-pointer"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span>EXIT TV</span>
           </button>
         )}
 
         {/* Schwebender OPTIONEN-Button oben rechts im Vollbild-Zombie-Spiel */}
         {isZombieSurvival && !isGameOver && (
-          <>
-            <button
-              type="button"
-              onClick={() => setIsZombieMenuOpen(true)}
-              className="fixed top-[max(0.75rem,calc(env(safe-area-inset-top,0px)+0.5rem))] right-[max(0.75rem,calc(env(safe-area-inset-right,0px)+0.5rem))] left-auto z-40 self-end w-fit inline-flex items-center gap-2 border border-white/15 bg-[#070B12]/85 px-3.5 py-2 font-mono text-xs font-bold tracking-[0.18em] text-white uppercase backdrop-blur-md transition-colors hover:border-[#F59E0B] hover:text-[#FDE68A] cursor-pointer"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-[#F59E0B]" />
-              <span>OPTIONEN</span>
-            </button>
-
-            {isZombieMenuOpen && (
-              <div
-                role="dialog"
-                aria-modal="true"
-                aria-label="Spielmenü"
-                className="fixed inset-0 z-50 flex items-center justify-center bg-[#030712]/82 p-6 backdrop-blur-md animate-fade-in"
-              >
-                <div className="flex w-full max-w-sm flex-col gap-5 border border-white/15 border-t-2 border-t-[#EF4444] bg-[#070B12] p-6 text-center shadow-2xl">
-                  <div className="flex flex-col gap-1">
-                    <span className="font-mono text-[10px] tracking-[0.25em] text-[#94A3B8] uppercase">
-                      ZOMBIE ARENA 3D • RAUM {lobby.code}
-                    </span>
-                    <h2 className="font-mono text-xl font-bold tracking-[0.2em] text-white uppercase">
-                      SPIELMENÜ
-                    </h2>
-                  </div>
-
-                  <div className="flex flex-col gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setIsZombieMenuOpen(false)}
-                      className="inline-flex w-full items-center justify-center gap-2 border border-[#10B981]/60 bg-[#10B981]/20 px-4 py-3 font-mono text-xs font-bold tracking-[0.18em] text-[#6EE7B7] uppercase hover:bg-[#10B981]/30 cursor-pointer"
-                    >
-                      <Play className="h-4 w-4" />
-                      <span>WEITER SPIELEN</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsZombieMenuOpen(false);
-                        onLeave();
-                      }}
-                      className="inline-flex w-full items-center justify-center gap-2 border border-[#EF4444]/60 bg-[#EF4444]/20 px-4 py-3 font-mono text-xs font-bold tracking-[0.18em] text-[#FCA5A5] uppercase hover:bg-[#EF4444]/30 cursor-pointer"
-                    >
-                      <LogOut className="h-4 w-4" />
-                      <span>LOBBY VERLASSEN</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </>
+          <button
+            type="button"
+            onClick={() => setIsZombieMenuOpen(true)}
+            className="fixed top-[max(0.75rem,calc(env(safe-area-inset-top,0px)+0.5rem))] right-[max(0.75rem,calc(env(safe-area-inset-right,0px)+0.5rem))] left-auto z-40 self-end w-fit inline-flex items-center gap-2 border border-white/15 bg-[#070B12]/85 px-3.5 py-2 font-mono text-xs font-bold tracking-[0.18em] text-white uppercase backdrop-blur-md transition-colors hover:border-[#F59E0B] hover:text-[#FDE68A] cursor-pointer"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#F59E0B]" aria-hidden="true" />
+            <span>OPTIONEN</span>
+          </button>
         )}
 
         {/* 2. TV-BÜHNE */}
@@ -494,91 +440,182 @@ export function TvGameView({
           </main>
         )}
 
-        {/* GEWINNER-OVERLAY */}
-        {isGameOver && (
+      </div>
+
+      {/* TV-SPIELMENÜ (#0B1120 Open Design Studio-Panel) */}
+      {!isFullScreenGame && !isGameOver && isGameMenuOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={gameMenuHeadingId}
+          data-tv-scope="modal"
+          onClick={() => setIsGameMenuOpen(false)}
+          className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[#0B1120]/95 p-6 sm:p-10 backdrop-blur-md select-none animate-fade-in"
+        >
           <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Spielende"
-            className="fixed inset-0 z-50 bg-[#0F172A]/88 backdrop-blur-md flex items-center justify-center p-6 animate-fade-in"
+            onClick={(e) => e.stopPropagation()}
+            className="my-auto mx-auto flex w-full max-w-md flex-col items-center gap-7 text-center"
           >
-            <div className="flex w-full max-w-md flex-col items-center gap-6 text-center">
-              <div className="border-b-2 border-[#F59E0B] px-4 pb-1.5">
-                <span className="font-arcade text-2xl sm:text-4xl tracking-wider text-white uppercase">
+            <div className="flex w-full flex-col items-center gap-2.5 border-b border-white/12 pb-5">
+              <span className="font-arcade text-xs sm:text-sm tracking-[0.22em] text-[#FDE68A] uppercase tabular-nums">
+                RAUMCODE: {lobby.code}
+              </span>
+              <div className="border-b-2 border-[#F59E0B] px-4 pb-1">
+                <h1
+                  id={gameMenuHeadingId}
+                  className="font-arcade text-2xl sm:text-3xl tracking-wider text-white uppercase"
+                >
+                  {gameTitle || lobby.name}
+                </h1>
+              </div>
+              <HeaderStatusOverlay
+                lobby={lobby}
+                showWhenConnected
+                onExitExpired={onLeave}
+              />
+            </div>
+
+            <div className="flex w-full flex-col gap-3.5">
+              <OpenButton
+                size="lg"
+                variant="primary"
+                fullWidth
+                data-tv-autofocus="true"
+                onClick={() => setIsGameMenuOpen(false)}
+              >
+                <Play className="h-4 w-4 fill-current" aria-hidden="true" />
+                <span>WEITER SPIELEN</span>
+              </OpenButton>
+              <OpenButton
+                size="lg"
+                variant="rose"
+                fullWidth
+                onClick={onLeave}
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                <span>EXIT TV</span>
+              </OpenButton>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ZOMBIE ARENA SPIELMENÜ */}
+      {isZombieSurvival && !isGameOver && isZombieMenuOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={zombieMenuHeadingId}
+          data-tv-scope="modal"
+          onClick={() => setIsZombieMenuOpen(false)}
+          className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[#0B1120]/95 p-6 backdrop-blur-md select-none animate-fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="my-auto mx-auto flex w-full max-w-sm flex-col gap-5 border border-white/15 border-t-2 border-t-[#EF4444] bg-[#070B12] p-6 text-center"
+          >
+            <div className="flex flex-col gap-1">
+              <span className="font-mono text-[10px] tracking-[0.25em] text-[#94A3B8] uppercase">
+                ZOMBIE ARENA 3D • RAUM {lobby.code}
+              </span>
+              <h1
+                id={zombieMenuHeadingId}
+                className="font-mono text-xl font-bold tracking-[0.2em] text-white uppercase"
+              >
+                SPIELMENÜ
+              </h1>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <button
+                type="button"
+                data-tv-autofocus="true"
+                onClick={() => setIsZombieMenuOpen(false)}
+                className="inline-flex w-full items-center justify-center gap-2 border border-[#10B981]/60 bg-[#10B981]/20 px-4 py-3 font-mono text-xs font-bold tracking-[0.18em] text-[#6EE7B7] uppercase hover:bg-[#10B981]/30 cursor-pointer"
+              >
+                <Play className="h-4 w-4" aria-hidden="true" />
+                <span>WEITER SPIELEN</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsZombieMenuOpen(false);
+                  onLeave();
+                }}
+                className="inline-flex w-full items-center justify-center gap-2 border border-[#EF4444]/60 bg-[#EF4444]/20 px-4 py-3 font-mono text-xs font-bold tracking-[0.18em] text-[#FCA5A5] uppercase hover:bg-[#EF4444]/30 cursor-pointer"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                <span>LOBBY VERLASSEN</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* GEWINNER-OVERLAY MIT TV-SIEGERPODEST */}
+      {isGameOver && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={gameOverHeadingId}
+          data-tv-scope="modal"
+          className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[#0B1120]/94 p-6 sm:p-10 backdrop-blur-md select-none animate-fade-in"
+        >
+          <div className="my-auto mx-auto flex w-full max-w-4xl flex-col items-center gap-7 sm:gap-8 text-center">
+            <div className="flex flex-col items-center gap-2">
+              <span className="font-arcade text-xs sm:text-sm tracking-[0.22em] text-[#94A3B8] uppercase tabular-nums">
+                {gameTitle || lobby.name} • RAUM {lobby.code}
+              </span>
+              <div className="border-b-2 border-[#F59E0B] px-5 pb-1.5">
+                <h1
+                  id={gameOverHeadingId}
+                  className="font-arcade text-3xl sm:text-4xl lg:text-5xl tracking-wider text-white uppercase"
+                >
                   {winner ? `${winner.name} GEWINNT!` : 'UNENTSCHIEDEN!'}
-                </span>
+                </h1>
               </div>
+            </div>
 
-              <div className="grid w-full grid-cols-2 sm:grid-cols-4 gap-x-5 gap-y-6 max-h-[45vh] overflow-y-auto py-2">
-                {[...activePlayers]
-                  .sort(
-                    (a, b) =>
-                      (gameState?.scores?.[b.id] ?? 0) - (gameState?.scores?.[a.id] ?? 0)
-                  )
-                  .slice(0, 8)
-                  .map((p, idx) => (
-                    <div
-                      key={p.id}
-                      className="flex flex-col items-center gap-2 text-center min-w-0"
-                    >
-                      <div
-                        className={`relative rounded-full ${
-                          idx === 0
-                            ? 'ring-[3px] ring-[#FBBF24] shadow-[0_0_14px_rgba(251,191,36,0.4)]'
-                            : 'ring-2 ring-white/20'
-                        }`}
-                      >
-                        <Avatar config={p.avatar} size={58} />
-                        <span className="absolute -top-1 -left-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#F59E0B] font-arcade text-[10px] text-[#0F172A] ring-2 ring-[#0F172A]">
-                          #{idx + 1}
-                        </span>
-                      </div>
-                      <span className="font-arcade w-full truncate text-xs sm:text-sm text-white uppercase">
-                        {p.name}
-                      </span>
-                      <span className="font-arcade text-sm text-[#FDE68A]">
-                        {isMoneyGame
-                          ? `${Math.round(gameState?.scores?.[p.id] ?? 0).toLocaleString('de-DE')} €`
-                          : `${String(gameState?.scores?.[p.id] ?? 0)} PKT`}
-                      </span>
-                    </div>
-                  ))}
-              </div>
+            <MatchPodium
+              players={activePlayers}
+              scores={gameState?.scores}
+              isMoneyGame={isMoneyGame}
+              size="tv"
+            />
 
-              {!lobby.isSimulated && (
-                <p className="font-arcade text-xs tracking-wider text-[#94A3B8] uppercase">
-                  REVANCHE AUF HANDYS: {lobby.rematchVotes.length}/{activePlayers.length} BEREIT
-                </p>
-              )}
+            {!lobby.isSimulated && (
+              <p className="font-arcade text-xs sm:text-sm tracking-wider text-[#94A3B8] uppercase tabular-nums">
+                REVANCHE AUF HANDYS: {lobby.rematchVotes.length}/{activePlayers.length} BEREIT
+              </p>
+            )}
 
-              <div className="flex w-full flex-col sm:flex-row gap-3">
+            <div className="flex w-full max-w-xl flex-col sm:flex-row gap-3.5">
+              <OpenButton
+                fullWidth
+                size="lg"
+                variant="rose"
+                data-tv-autofocus={!lobby.isSimulated ? 'true' : undefined}
+                onClick={onLeave}
+              >
+                ZURÜCK ZUM MENÜ
+              </OpenButton>
+              {lobby.isSimulated && (
                 <OpenButton
                   fullWidth
                   size="lg"
-                  variant="rose"
-                  data-tv-autofocus={!lobby.isSimulated ? 'true' : undefined}
-                  onClick={onLeave}
+                  variant="primary"
+                  data-tv-autofocus="true"
+                  disabled={rematchRequested}
+                  onClick={() => void handleSimulatedRematch()}
                 >
-                  ZURÜCK ZUM MENÜ
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  <span>NOCHMAL</span>
                 </OpenButton>
-                {lobby.isSimulated && (
-                  <OpenButton
-                    fullWidth
-                    size="lg"
-                    variant="primary"
-                    data-tv-autofocus="true"
-                    disabled={rematchRequested}
-                    onClick={() => void handleSimulatedRematch()}
-                  >
-                    <RotateCcw className="h-4 w-4" />
-                    <span>NOCHMAL</span>
-                  </OpenButton>
-                )}
-              </div>
+              )}
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

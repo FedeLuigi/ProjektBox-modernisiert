@@ -394,6 +394,7 @@ export function App() {
         }
         return;
       }
+      if (e.defaultPrevented) return;
       if (showSplash && (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter')) {
         handleSplashFinish();
         return;
@@ -497,6 +498,7 @@ export function App() {
         >
           <MainMenuHeader
             avatar={userProfile.avatar}
+            playerName={userProfile.name}
             hasActiveLobby={Boolean(activeLobby)}
             hasAppUpdate={hasUpdate}
             onOpenProfile={() => {

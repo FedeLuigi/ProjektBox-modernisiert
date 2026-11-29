@@ -2,7 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Check,
+  Copy,
+  Gamepad2,
+  Globe,
   Loader2,
+  Lock,
   LogOut,
   RefreshCw,
   Share2,
@@ -14,6 +18,7 @@ import {
   BackgroundCometCanvas,
   GAMES,
   HeaderStatusOverlay,
+  LobbyGameSwitcherModal,
   LobbyOptionsModal,
   LobbyPlayersGrid,
   OpenButton,
@@ -49,15 +54,19 @@ export function LobbyScreen({
   );
   const [isCreating, setIsCreating] = useState(!initialLobby);
   const [isStarting, setIsStarting] = useState(false);
+  const [isTogglingVisibility, setIsTogglingVisibility] = useState(false);
+  const [isTransferringHost, setIsTransferringHost] = useState(false);
   const [isConnectionBlocked, setIsConnectionBlocked] = useState(() =>
     socketService.isActionBlocked()
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
+  const [isGameSwitcherOpen, setIsGameSwitcherOpen] = useState(false);
 
   const qrCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const hasAutoCreatedRef = useRef(false);
@@ -67,26 +76,23 @@ export function LobbyScreen({
   const activeGame =
     (currentLobby?.gameId && GAMES.find((g) => g.id === currentLobby.gameId)) || game;
 
-  const createFreshLobby = useCallback(
-    async () => {
-      setIsCreating(true);
-      setErrorMsg(null);
-      try {
-        const created = await socketService.createLobby(
-          generateSimpleLobbyName(false),
-          true,
-          gameId,
-          false
-        );
-        setCurrentLobby(created);
-      } catch (err: any) {
-        setErrorMsg(err.message || 'Lobby konnte nicht erstellt werden.');
-      } finally {
-        setIsCreating(false);
-      }
-    },
-    [gameId]
-  );
+  const createFreshLobby = useCallback(async () => {
+    setIsCreating(true);
+    setErrorMsg(null);
+    try {
+      const created = await socketService.createLobby(
+        generateSimpleLobbyName(false),
+        true,
+        gameId,
+        false
+      );
+      setCurrentLobby(created);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Lobby konnte nicht erstellt werden.');
+    } finally {
+      setIsCreating(false);
+    }
+  }, [gameId]);
 
   // Synchronisiere initialLobby, falls über Deep-Link oder Session-Wiederherstellung geladen
   useEffect(() => {
@@ -125,7 +131,7 @@ export function LobbyScreen({
       if (updatedLobby.status === 'in_progress' || updatedLobby.status === 'paused') {
         setIsInGame(true);
       }
-      if (message) setErrorMsg(message);
+      if (message) setStatusMsg(message);
     });
 
     const unsubSync = socketService.onStateSync(({ lobby: syncedLobby }) => {
@@ -143,8 +149,11 @@ export function LobbyScreen({
       setErrorMsg(`${playerName} ist ausgeschieden (Reconnect-Frist abgelaufen).`);
     });
 
-    const unsubHost = socketService.onHostChanged(({ newHostName }) => {
-      setErrorMsg(`${newHostName} wurde als neuer Host bestimmt.`);
+    const unsubHost = socketService.onHostChanged(({ newHostName, lobby: updatedLobby }) => {
+      if (updatedLobby) {
+        setCurrentLobby((prev) => (prev ? { ...prev, ...updatedLobby } : updatedLobby));
+      }
+      setStatusMsg(`${newHostName} wurde als neuer Host bestimmt.`);
     });
 
     const unsubExpired = socketService.onLobbyExpired(() => {
@@ -164,11 +173,29 @@ export function LobbyScreen({
   }, [gameId]);
 
   useEffect(() => {
-    if (errorMsg) {
-      const timer = setTimeout(() => setErrorMsg(null), 4000);
-      return () => clearTimeout(timer);
-    }
+    if (!errorMsg) return;
+    const timer = setTimeout(() => setErrorMsg(null), 4000);
+    return () => clearTimeout(timer);
   }, [errorMsg]);
+
+  useEffect(() => {
+    if (!statusMsg) return;
+    const timer = setTimeout(() => setStatusMsg(null), 3200);
+    return () => clearTimeout(timer);
+  }, [statusMsg]);
+
+  useEffect(() => {
+    if (!isAvatarModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsAvatarModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [isAvatarModalOpen]);
 
   const joinUrl = currentLobby ? getLobbyJoinUrl(currentLobby.code) : '';
 
@@ -207,22 +234,87 @@ export function LobbyScreen({
   const handleCopyCode = async () => {
     if (!currentLobby) return;
     try {
-      await navigator.clipboard.writeText(currentLobby.code);
+      await navigator.clipboard?.writeText(currentLobby.code);
       setCopiedCode(true);
       setTimeout(() => setCopiedCode(false), 2000);
     } catch {
-      // ignore
+      setErrorMsg('Code konnte nicht kopiert werden.');
     }
   };
 
-  const handleCopyLink = async () => {
-    if (!joinUrl) return;
+  const handleShareLobby = async () => {
+    if (!currentLobby || !joinUrl) return;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: `ProjektBox – ${activeGame.title}`,
+          text: `Tritt meiner ${activeGame.title}-Lobby bei! Code: ${currentLobby.code}`,
+          url: joinUrl,
+        });
+        return;
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+
     try {
-      await navigator.clipboard.writeText(joinUrl);
+      await navigator.clipboard?.writeText(joinUrl);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
     } catch {
-      // ignore
+      setErrorMsg('Link konnte nicht kopiert werden.');
+    }
+  };
+
+  const handleToggleVisibility = async () => {
+    if (!currentLobby || isTogglingVisibility || isConnectionBlocked) return;
+    setIsTogglingVisibility(true);
+    setErrorMsg(null);
+    try {
+      const nextIsPrivate = !currentLobby.isPrivate;
+      const updated = await socketService.setLobbyVisibility(nextIsPrivate);
+      setCurrentLobby(updated);
+      setStatusMsg(nextIsPrivate ? 'Raum ist jetzt privat.' : 'Raum ist jetzt öffentlich.');
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Sichtbarkeit konnte nicht geändert werden.');
+    } finally {
+      setIsTogglingVisibility(false);
+    }
+  };
+
+  const handleTransferHost = async (targetPlayerId: string) => {
+    if (!currentLobby || isTransferringHost || isConnectionBlocked) return;
+    setIsTransferringHost(true);
+    setErrorMsg(null);
+    try {
+      const updated = await socketService.transferHost(targetPlayerId);
+      setCurrentLobby(updated);
+      const nextHost = updated.players.find((p) => p.id === updated.hostId);
+      setStatusMsg(
+        nextHost ? `${nextHost.name} ist jetzt Host.` : 'Host-Rolle wurde übertragen.'
+      );
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Host-Rolle konnte nicht übertragen werden.');
+    } finally {
+      setIsTransferringHost(false);
+    }
+  };
+
+  const handleSwitchGame = async (nextGameId: string) => {
+    if (!currentLobby) return;
+    if (nextGameId === currentLobby.gameId) {
+      setIsGameSwitcherOpen(false);
+      return;
+    }
+    setErrorMsg(null);
+    try {
+      const updated = await socketService.switchLobbyGame(nextGameId);
+      setCurrentLobby(updated);
+      setIsGameSwitcherOpen(false);
+      const nextTitle = GAMES.find((g) => g.id === nextGameId)?.title || nextGameId;
+      setStatusMsg(`Spiel gewechselt: ${nextTitle}`);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Spiel konnte nicht gewechselt werden.');
     }
   };
 
@@ -230,7 +322,7 @@ export function LobbyScreen({
     try {
       await socketService.toggleReady();
     } catch (err: any) {
-      setErrorMsg(err.message);
+      setErrorMsg(err?.message || 'Bereit-Status konnte nicht geändert werden.');
     }
   };
 
@@ -240,7 +332,7 @@ export function LobbyScreen({
     try {
       await socketService.startLobby();
     } catch (err: any) {
-      setErrorMsg(err.message);
+      setErrorMsg(err?.message || 'Spiel konnte nicht gestartet werden.');
       setIsStarting(false);
     }
   };
@@ -249,7 +341,7 @@ export function LobbyScreen({
     try {
       await socketService.updateLobbySettings(newSettings);
     } catch (err: any) {
-      setErrorMsg(err.message);
+      setErrorMsg(err?.message || 'Einstellungen konnten nicht aktualisiert werden.');
     }
   };
 
@@ -275,8 +367,7 @@ export function LobbyScreen({
     ? currentLobby.players.filter((p) => !p.isTvScreen && p.connectionState !== 'offline')
     : [];
 
-  const myPlayer =
-    activePlayers.find((p) => p.id === currentUser.id) || myRawPlayer;
+  const myPlayer = activePlayers.find((p) => p.id === currentUser.id) || myRawPlayer;
 
   const isHost = myPlayer?.isHost ?? false;
   const isTvControlledGuest = Boolean(currentLobby?.isTvMode && !isTvScreenHost);
@@ -294,6 +385,15 @@ export function LobbyScreen({
 
   const canStartGame = currentLobby?.isTvMode ? isTvScreenHost : isHost;
   const canEditSettings = currentLobby?.isTvMode ? isTvScreenHost : isHost;
+  const canManageLobby = Boolean(
+    currentLobby &&
+      !currentLobby.isTvMode &&
+      isHost &&
+      !currentLobby.isSimulated &&
+      currentLobby.status === 'waiting'
+  );
+
+  const hasNestedModal = isAvatarModalOpen || isOptionsOpen || isGameSwitcherOpen;
 
   const actionButton = !isReady ? (
     <OpenButton
@@ -302,7 +402,7 @@ export function LobbyScreen({
       variant="primary"
       disabled={isConnectionBlocked}
       onClick={handleToggleReady}
-      className="landscape:h-9 landscape:text-xs"
+      className="min-h-[48px] h-12"
     >
       BEREIT
     </OpenButton>
@@ -313,11 +413,11 @@ export function LobbyScreen({
       variant="primary"
       disabled={!allReady || isStarting || isConnectionBlocked}
       onClick={handleStartGame}
-      className="landscape:h-9 landscape:text-xs"
+      className="min-h-[48px] h-12"
     >
       {!allReady
         ? activePlayers.length < minPlayers
-          ? `WARTE AUF SPIELER (${activePlayers.length}/${minPlayers})`
+          ? `WARTE (${activePlayers.length}/${minPlayers})`
           : `BEREIT (${readyCount}/${activePlayers.length})`
         : 'SPIEL STARTEN'}
     </OpenButton>
@@ -328,72 +428,120 @@ export function LobbyScreen({
       variant="secondary"
       disabled={isConnectionBlocked}
       onClick={handleToggleReady}
-      className="landscape:h-9 landscape:text-xs"
+      className="min-h-[48px] h-12"
     >
       BEREIT ✓
     </OpenButton>
   );
 
-  const titleBlock = (alignLeft = false) => (
-    <div
-      className={`lobby-landscape-hide-title flex flex-col ${
-        alignLeft ? 'items-start text-left' : 'items-center text-center'
-      }`}
-    >
-      <div className="border-b-2 border-[#F59E0B] px-1 pb-1">
-        <h2 className="lobby-landscape-title font-arcade text-2xl sm:text-4xl lg:text-[42px] leading-tight tracking-wider text-white uppercase drop-shadow-[0_4px_16px_rgba(0,0,0,0.45)]">
-          {activeGame.title}
-        </h2>
+  const titleBlock = (
+    <div className="lobby-landscape-hide-title flex flex-col items-center gap-2 text-center">
+      <div className="flex flex-wrap items-center justify-center gap-2.5">
+        <div className="border-b-2 border-[#F59E0B] px-1 pb-0.5">
+          <h1 className="lobby-landscape-title font-arcade text-xl sm:text-3xl lg:text-[38px] leading-tight tracking-wider text-white uppercase drop-shadow-[0_4px_16px_rgba(0,0,0,0.45)]">
+            {activeGame.title}
+          </h1>
+        </div>
+
+        {canManageLobby && (
+          <button
+            type="button"
+            onClick={() => setIsGameSwitcherOpen(true)}
+            className="font-arcade inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#F59E0B]/45 bg-[#F59E0B]/10 px-3 text-xs tracking-wider text-[#FDE68A] uppercase transition-colors hover:bg-[#F59E0B]/20 cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24]"
+          >
+            <Gamepad2 className="h-4 w-4 shrink-0 text-[#FBBF24]" aria-hidden="true" />
+            <span>SPIEL WECHSELN</span>
+          </button>
+        )}
       </div>
     </div>
   );
 
-  const inviteBlock = (extraLargeQr = false) =>
-    currentLobby ? (
-      <div className="flex flex-col items-center gap-4 text-center">
-        <div className="lobby-landscape-qr-box rounded-2xl border border-white/20 bg-white p-3 sm:p-3.5 shadow-[0_18px_40px_rgba(0,0,0,0.45)]">
-          <canvas
-            ref={qrCanvasRef}
-            className={`lobby-landscape-qr-canvas ${
-              extraLargeQr
-                ? 'h-60 w-60 sm:h-64 sm:w-64 lg:h-64 lg:w-64'
-                : 'h-52 w-52 sm:h-56 sm:w-56 lg:h-56 lg:w-56'
-            } block`}
-          />
-        </div>
+  const inviteBlock = currentLobby ? (
+    <div className="flex w-full flex-col items-center gap-3 landscape:gap-2 text-center">
+      <div className="rounded-2xl border border-white/15 bg-white p-2.5 sm:p-3.5 landscape:p-2 shadow-[0_18px_40px_rgba(0,0,0,0.45)]">
+        <canvas
+          ref={qrCanvasRef}
+          aria-label={`QR-Code für Lobby ${currentLobby.code}`}
+          className="block h-44 w-44 sm:h-56 sm:w-56 landscape:h-[clamp(124px,36dvh,184px)] landscape:w-[clamp(124px,36dvh,184px)]"
+        />
+      </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-2">
+      {/* Raumcode, Teilen & Sichtbarkeit offen direkt unter dem QR-Code */}
+      <div className="flex w-full flex-wrap items-center justify-center gap-2">
+        <button
+          type="button"
+          onClick={handleCopyCode}
+          title="Lobby-Code kopieren"
+          aria-label={copiedCode ? 'Raumcode kopiert' : `Raumcode ${currentLobby.code} kopieren`}
+          className="font-arcade inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#F59E0B]/55 bg-[#F59E0B]/12 px-3.5 text-lg sm:text-xl landscape:text-base tracking-[0.2em] text-[#FDE68A] uppercase transition-colors hover:bg-[#F59E0B]/22 active:scale-95 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24]"
+        >
+          <span>{copiedCode ? 'KOPIERT' : currentLobby.code}</span>
+          {copiedCode ? (
+            <Check className="h-4 w-4 shrink-0 text-[#34D399]" aria-hidden="true" />
+          ) : (
+            <Copy className="h-4 w-4 shrink-0 text-[#FBBF24]" aria-hidden="true" />
+          )}
+        </button>
+
+        {!currentLobby.isTvMode && (
+          <OpenButton
+            size="md"
+            variant={copiedLink ? 'primary' : 'secondary'}
+            onClick={() => void handleShareLobby()}
+            className="min-h-[44px]"
+          >
+            {copiedLink ? (
+              <>
+                <Check className="h-4 w-4 stroke-[3]" aria-hidden="true" />
+                <span>KOPIERT</span>
+              </>
+            ) : (
+              <>
+                <Share2 className="h-4 w-4" aria-hidden="true" />
+                <span>TEILEN</span>
+              </>
+            )}
+          </OpenButton>
+        )}
+
+        {canManageLobby ? (
           <button
             type="button"
-            onClick={handleCopyCode}
-            title="Lobby-Code kopieren"
-            className="lobby-landscape-code-btn font-arcade rounded-xl border border-[#F59E0B]/60 bg-[#F59E0B]/15 px-4 py-1.5 text-xl sm:text-2xl tracking-[0.22em] pl-[calc(1rem+0.22em)] text-[#FDE68A] uppercase transition-colors hover:bg-[#F59E0B]/25 active:scale-95 cursor-pointer"
+            disabled={isTogglingVisibility || isConnectionBlocked}
+            aria-pressed={!currentLobby.isPrivate}
+            onClick={() => void handleToggleVisibility()}
+            title={
+              currentLobby.isPrivate
+                ? 'Raum für alle öffentlich machen'
+                : 'Raum wieder auf privat stellen'
+            }
+            className={`font-arcade inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-xs tracking-wider uppercase transition-colors disabled:opacity-50 cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24] ${
+              currentLobby.isPrivate
+                ? 'border-white/20 bg-white/[0.05] text-[#CBD5E1] hover:bg-white/10 hover:text-white'
+                : 'border-[#34D399]/55 bg-[#10B981]/14 text-[#6EE7B7] hover:bg-[#10B981]/24'
+            }`}
           >
-            {copiedCode ? 'KOPIERT ✓' : currentLobby.code}
+            {currentLobby.isPrivate ? (
+              <Lock className="h-3.5 w-3.5 shrink-0 text-[#FBBF24]" aria-hidden="true" />
+            ) : (
+              <Globe className="h-3.5 w-3.5 shrink-0 text-[#34D399]" aria-hidden="true" />
+            )}
+            <span>{currentLobby.isPrivate ? 'PRIVAT' : 'ÖFFENTLICH'}</span>
           </button>
-
-          {!currentLobby.isTvMode && (
-            <OpenButton
-              size="sm"
-              variant={copiedLink ? 'primary' : 'secondary'}
-              onClick={handleCopyLink}
-            >
-              {copiedLink ? (
-                <>
-                  <Check className="h-3.5 w-3.5 stroke-[3]" />
-                  <span>KOPIERT ✓</span>
-                </>
-              ) : (
-                <>
-                  <Share2 className="h-3.5 w-3.5" />
-                  <span>LINK TEILEN</span>
-                </>
-              )}
-            </OpenButton>
-          )}
-        </div>
+        ) : (
+          <span className="font-arcade inline-flex min-h-[44px] items-center gap-1.5 px-2 text-xs tracking-wider text-[#94A3B8] uppercase">
+            {currentLobby.isPrivate ? (
+              <Lock className="h-3.5 w-3.5 shrink-0 text-[#94A3B8]" aria-hidden="true" />
+            ) : (
+              <Globe className="h-3.5 w-3.5 shrink-0 text-[#34D399]" aria-hidden="true" />
+            )}
+            <span>{currentLobby.isPrivate ? 'PRIVATER RAUM' : 'ÖFFENTLICHER RAUM'}</span>
+          </span>
+        )}
       </div>
-    ) : null;
+    </div>
+  ) : null;
 
   const playersBlock = currentLobby ? (
     <div className="w-full max-w-md mx-auto">
@@ -406,6 +554,8 @@ export function LobbyScreen({
         avatarSize={56}
         showWaitingSlots={!currentLobby.isTvMode}
         onEditMe={() => setIsAvatarModalOpen(true)}
+        canTransferHost={canManageLobby}
+        onTransferHost={(pid) => void handleTransferHost(pid)}
       />
     </div>
   ) : null;
@@ -415,27 +565,27 @@ export function LobbyScreen({
       role="dialog"
       aria-modal="true"
       aria-label={`${activeGame.title} Lobby`}
-      className="fixed inset-0 z-50 flex w-full flex-col overflow-hidden overflow-x-hidden bg-[#1B2B40] text-white select-none animate-fade-in"
+      className="fixed inset-0 z-50 flex w-full flex-col overflow-hidden overflow-x-hidden bg-[#0B1120] text-white select-none animate-fade-in"
     >
-      <BackgroundCometCanvas opacity={0.85} />
+      <BackgroundCometCanvas opacity={0.75} />
 
       <div
-        inert={isAvatarModalOpen}
-        aria-hidden={isAvatarModalOpen}
+        inert={hasNestedModal}
+        aria-hidden={hasNestedModal}
         className={`lobby-landscape-shell relative z-10 mx-auto flex flex-1 min-h-0 w-full max-w-[1440px] flex-col justify-between ${
-          isAvatarModalOpen ? 'pointer-events-none' : ''
+          hasNestedModal ? 'pointer-events-none' : ''
         }`}
       >
-        {/* Kopfzeile: ZURÜCK & VERLASSEN links, Spieltitel im Querformat exakt mittig & Optionen rechtsbündig */}
-        <header className="tablet-header relative grid w-full shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3">
-          <div className="justify-self-start flex items-center gap-2 shrink-0">
+        {/* Kopfzeile: ZURÜCK & VERLASSEN links • Spieltitel + SPIEL WECHSELN im Querformat mittig • Status rechts */}
+        <header className="tablet-header relative flex w-full shrink-0 items-center justify-between gap-2 border-b border-white/12 pb-2 landscape:pb-1">
+          <div className="flex items-center gap-2 shrink-0">
             {!isTvControlledGuest && (
               <button
                 type="button"
                 onClick={handleBack}
-                className="font-arcade inline-flex h-8 sm:h-9 shrink-0 items-center gap-1 sm:gap-1.5 rounded-lg border border-white/20 bg-white/[0.05] px-2 sm:px-3 text-[11px] sm:text-xs tracking-wider text-white/90 uppercase transition-all hover:bg-white/12 hover:text-white cursor-pointer active:scale-95"
+                className="font-arcade inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] px-3 text-xs tracking-wider text-white/90 uppercase transition-all hover:bg-white/12 hover:text-white cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24]"
               >
-                <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+                <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>ZURÜCK</span>
               </button>
             )}
@@ -445,21 +595,46 @@ export function LobbyScreen({
                 type="button"
                 onClick={() => void handleLeaveLobby()}
                 title="Lobby endgültig verlassen"
-                className="font-arcade inline-flex h-8 sm:h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#FDA4AF]/35 bg-[#E11D48]/15 px-2.5 sm:px-3 text-[11px] sm:text-xs tracking-wider text-[#FECDD3] uppercase transition-all hover:bg-[#E11D48]/30 hover:text-white cursor-pointer active:scale-95"
+                className="font-arcade inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[#FDA4AF]/35 bg-[#E11D48]/15 px-3 text-xs tracking-wider text-[#FECDD3] uppercase transition-all hover:bg-[#E11D48]/30 hover:text-white cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FDA4AF]"
               >
-                <LogOut className="h-3.5 w-3.5 shrink-0" />
-                <span className={isTvControlledGuest ? 'inline' : 'hidden xs:inline'}>VERLASSEN</span>
+                <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>VERLASSEN</span>
               </button>
             )}
           </div>
 
-          <div className="lobby-landscape-header-title justify-self-center hidden min-w-0 border-b-2 border-[#F59E0B] px-1.5 pb-0.5 select-none">
-            <span className="font-arcade block truncate text-sm sm:text-base tracking-wider text-white uppercase drop-shadow-[0_2px_10px_rgba(15,23,42,0.75)]">
-              {activeGame.title}
-            </span>
+          <div className="lobby-landscape-header-title hidden min-w-0">
+            <div className="flex min-w-0 items-center justify-center gap-2.5">
+              <div className="min-w-0 border-b-2 border-[#F59E0B] px-1 pb-0.5 select-none">
+                <span className="font-arcade block truncate text-sm sm:text-base tracking-wider text-white uppercase">
+                  {activeGame.title}
+                </span>
+              </div>
+
+              {canManageLobby && (
+                <button
+                  type="button"
+                  onClick={() => setIsGameSwitcherOpen(true)}
+                  className="font-arcade inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[#F59E0B]/45 bg-[#F59E0B]/10 px-3 text-xs tracking-wider text-[#FDE68A] uppercase transition-colors hover:bg-[#F59E0B]/20 cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24]"
+                >
+                  <Gamepad2 className="h-4 w-4 shrink-0 text-[#FBBF24]" aria-hidden="true" />
+                  <span>SPIEL WECHSELN</span>
+                </button>
+              )}
+            </div>
           </div>
 
-          <div className="justify-self-end flex min-w-0 items-center justify-end gap-2">
+          <div className="flex min-w-0 items-center justify-end gap-2">
+            {statusMsg && !errorMsg && (
+              <div
+                aria-live="polite"
+                className="hidden sm:flex items-center gap-1.5 rounded-full border border-[#34D399]/45 bg-[#10B981]/15 px-3 py-1 text-[11px] font-bold tracking-wider text-[#A7F3D0] uppercase animate-fade-in min-w-0 max-w-[220px]"
+              >
+                <Check className="h-3.5 w-3.5 shrink-0 text-[#34D399]" aria-hidden="true" />
+                <span className="truncate">{statusMsg}</span>
+              </div>
+            )}
+
             <HeaderStatusOverlay
               lobby={currentLobby}
               currentUserId={currentUser.id}
@@ -467,25 +642,24 @@ export function LobbyScreen({
               showWhenConnected
               onExitExpired={() => void handleLeaveLobby()}
             />
-            {currentLobby && !isTvControlledGuest && (
-              <button
-                type="button"
-                onClick={() => setIsOptionsOpen(true)}
-                className="font-arcade inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-white/20 bg-white/[0.05] px-3 text-xs tracking-wider text-white uppercase hover:bg-white/12 cursor-pointer active:scale-95"
-              >
-                <SlidersHorizontal className="h-3.5 w-3.5 text-[#FBBF24]" />
-                <span>OPTIONEN</span>
-              </button>
-            )}
           </div>
         </header>
 
-        <main className="tablet-screen-main lobby-landscape-main flex flex-1 min-h-0 w-full flex-col overflow-y-auto overflow-x-hidden py-4">
+        {statusMsg && !errorMsg && (
+          <div
+            aria-live="polite"
+            className="sm:hidden shrink-0 border-b border-[#34D399]/30 bg-[#10B981]/10 px-3 py-1.5 text-center font-arcade text-[11px] tracking-wider text-[#A7F3D0] uppercase"
+          >
+            {statusMsg}
+          </div>
+        )}
+
+        <main className="tablet-screen-main lobby-landscape-main flex flex-1 min-h-0 w-full flex-col overflow-y-auto overflow-x-hidden py-3 sm:py-4">
           {!currentLobby ? (
             <div className="my-auto flex flex-col items-center justify-center gap-4 text-center">
               {isCreating ? (
                 <>
-                  <Loader2 className="h-8 w-8 animate-spin text-[#FBBF24]" />
+                  <Loader2 className="h-8 w-8 animate-spin text-[#FBBF24]" aria-hidden="true" />
                   <span className="font-arcade text-sm tracking-wider text-[#CBD5E1] uppercase">
                     LOBBY WIRD ERSTELLT...
                   </span>
@@ -499,28 +673,45 @@ export function LobbyScreen({
                     size="md"
                     variant="outline-amber"
                     onClick={() => void createFreshLobby()}
+                    className="min-h-[44px]"
                   >
-                    <RefreshCw className="h-4 w-4" />
+                    <RefreshCw className="h-4 w-4" aria-hidden="true" />
                     <span>ERNEUT VERSUCHEN</span>
                   </OpenButton>
                 </>
               )}
             </div>
           ) : (
-            <div className="lobby-landscape-wrap flex flex-1 min-h-0 w-full flex-col justify-between gap-6">
-              <div className="lobby-landscape-grid my-auto grid w-full grid-cols-1 md:grid-cols-2 items-center gap-8 md:gap-12">
-                <div className="lobby-landscape-left flex flex-col items-center gap-5">
-                  {titleBlock(false)}
-                  {inviteBlock(true)}
+            <div className="lobby-landscape-wrap flex flex-1 min-h-0 w-full flex-col justify-between gap-4 sm:gap-6">
+              <div className="lobby-landscape-grid my-auto grid w-full grid-cols-1 md:grid-cols-2 items-center gap-6 md:gap-10">
+                <div className="lobby-landscape-left flex flex-col items-center gap-4">
+                  {titleBlock}
+                  {inviteBlock}
                 </div>
 
-                <div className="lobby-landscape-right flex flex-col gap-4">
-                  {playersBlock}
-                </div>
+                <div className="lobby-landscape-right flex flex-col gap-4">{playersBlock}</div>
               </div>
 
-              <div className="lobby-landscape-footer flex w-full items-center justify-end pt-2">
-                <div className="w-full sm:w-72">{actionButton}</div>
+              {/* Fußzeile: OPTIONEN & Primäraktion >= 48px, im Landscape rechts in der Daumenzone */}
+              <div className="lobby-landscape-footer flex w-full shrink-0 items-center justify-end gap-2.5 sm:gap-3 pt-1">
+                {!isTvControlledGuest && (
+                  <OpenButton
+                    size="lg"
+                    variant="secondary"
+                    onClick={() => setIsOptionsOpen(true)}
+                    className="min-h-[48px] h-12 shrink-0 px-3.5 sm:px-4"
+                  >
+                    <SlidersHorizontal
+                      className="h-4 w-4 shrink-0 text-[#FBBF24]"
+                      aria-hidden="true"
+                    />
+                    <span>OPTIONEN</span>
+                  </OpenButton>
+                )}
+
+                <div className="flex-1 sm:flex-none sm:w-72 landscape:flex-none landscape:w-64">
+                  {actionButton}
+                </div>
               </div>
             </div>
           )}
@@ -548,6 +739,16 @@ export function LobbyScreen({
           isHost={canEditSettings}
           onUpdate={handleUpdateSettings}
           onClose={() => setIsOptionsOpen(false)}
+        />
+      )}
+
+      {currentLobby && canManageLobby && (
+        <LobbyGameSwitcherModal
+          isOpen={isGameSwitcherOpen}
+          currentGameId={currentLobby.gameId}
+          activeGuestCount={activePlayers.length}
+          onSelectGame={handleSwitchGame}
+          onClose={() => setIsGameSwitcherOpen(false)}
         />
       )}
     </div>

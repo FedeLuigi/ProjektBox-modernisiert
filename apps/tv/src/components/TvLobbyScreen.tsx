@@ -1,10 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Loader2, LogOut, RefreshCw, SlidersHorizontal, Tv } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  Gamepad2,
+  Globe,
+  Loader2,
+  Lock,
+  LogOut,
+  RefreshCw,
+  SlidersHorizontal,
+  Tv,
+} from 'lucide-react';
 import type { Lobby } from '@projektbox/shared/types';
 import {
   BackgroundCometCanvas,
   GAMES,
   HeaderStatusOverlay,
+  LobbyGameSwitcherModal,
   LobbyOptionsModal,
   LobbyPlayersGrid,
   OpenButton,
@@ -38,15 +49,22 @@ export function TvLobbyScreen({
   );
   const [isCreating, setIsCreating] = useState(!initialLobby);
   const [isStarting, setIsStarting] = useState(false);
+  const [isUpdatingVisibility, setIsUpdatingVisibility] = useState(false);
+  const [isSwitchingGame, setIsSwitchingGame] = useState(false);
   const [isConnectionBlocked, setIsConnectionBlocked] = useState(() =>
     socketService.isActionBlocked()
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
+  const [isGameSwitcherOpen, setIsGameSwitcherOpen] = useState(false);
   const [, setServerInfoTick] = useState(0);
 
+  const headingId = useId();
+  const lobbyRootRef = useRef<HTMLDivElement | null>(null);
   const qrCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const hasAutoCreatedRef = useRef(false);
+  const wasInnerModalOpenRef = useRef(false);
+  const lastFocusedBeforeModalRef = useRef<HTMLElement | null>(null);
   const currentUser = useUserProfile();
 
   const createTvLobby = useCallback(async () => {
@@ -60,8 +78,10 @@ export function TvLobbyScreen({
         true
       );
       setCurrentLobby(created);
-    } catch (err: any) {
-      setErrorMsg(err.message || 'TV-Lobby konnte nicht erstellt werden.');
+    } catch (err: unknown) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'TV-Lobby konnte nicht erstellt werden.'
+      );
     } finally {
       setIsCreating(false);
     }
@@ -92,12 +112,16 @@ export function TvLobbyScreen({
       setIsConnectionBlocked(socketService.isActionBlocked());
     });
     const unsubStarted = socketService.onGameStarted(({ lobby: updatedLobby }) => {
+      setIsOptionsOpen(false);
+      setIsGameSwitcherOpen(false);
       setCurrentLobby(updatedLobby);
       setIsInGame(true);
     });
     const unsubUpdated = socketService.onLobbyUpdated(({ lobby: updatedLobby, message }) => {
       setCurrentLobby((prev) => (prev ? { ...prev, ...updatedLobby } : updatedLobby));
       if (updatedLobby.status === 'in_progress' || updatedLobby.status === 'paused') {
+        setIsOptionsOpen(false);
+        setIsGameSwitcherOpen(false);
         setIsInGame(true);
       }
       if (message) setErrorMsg(message);
@@ -105,6 +129,8 @@ export function TvLobbyScreen({
     const unsubSync = socketService.onStateSync(({ lobby: syncedLobby }) => {
       setCurrentLobby(syncedLobby);
       if (syncedLobby.status === 'in_progress' || syncedLobby.status === 'paused') {
+        setIsOptionsOpen(false);
+        setIsGameSwitcherOpen(false);
         setIsInGame(true);
       }
     });
@@ -147,6 +173,88 @@ export function TvLobbyScreen({
     }
   }, [joinUrl, currentLobby?.code]);
 
+  const hasInnerModal = isOptionsOpen || isGameSwitcherOpen;
+
+  // TV-Fokus sauber in das geöffnete Modal setzen und nach Schließen wiederherstellen
+  useEffect(() => {
+    if (isInGame) return;
+
+    if (hasInnerModal) {
+      if (!wasInnerModalOpenRef.current) {
+        const active = document.activeElement;
+        lastFocusedBeforeModalRef.current = active instanceof HTMLElement ? active : null;
+        wasInnerModalOpenRef.current = true;
+      }
+
+      const timer = window.setTimeout(() => {
+        const dialogs = Array.from(
+          document.querySelectorAll<HTMLElement>('[role="dialog"][data-tv-scope="modal"]')
+        ).filter((el) => !el.closest('[inert]') && !el.closest('[aria-hidden="true"]'));
+        const topDialog = dialogs[dialogs.length - 1];
+        if (!topDialog) return;
+
+        const target =
+          topDialog.querySelector<HTMLElement>('[data-tv-autofocus="true"]:not([disabled])') ||
+          topDialog.querySelector<HTMLElement>('button:not([disabled])');
+        target?.focus({ preventScroll: true });
+      }, 40);
+
+      return () => window.clearTimeout(timer);
+    }
+
+    if (wasInnerModalOpenRef.current) {
+      wasInnerModalOpenRef.current = false;
+      const prev = lastFocusedBeforeModalRef.current;
+      lastFocusedBeforeModalRef.current = null;
+
+      const timer = window.setTimeout(() => {
+        if (prev && prev.isConnected && !(prev as HTMLButtonElement).disabled) {
+          prev.focus({ preventScroll: true });
+          return;
+        }
+        const fallback =
+          lobbyRootRef.current?.querySelector<HTMLElement>(
+            '[data-tv-autofocus="true"]:not([disabled])'
+          ) || lobbyRootRef.current?.querySelector<HTMLElement>('button:not([disabled])');
+        fallback?.focus({ preventScroll: true });
+      }, 30);
+
+      return () => window.clearTimeout(timer);
+    }
+  }, [hasInnerModal, isInGame]);
+
+  // Escape / TV-Zurück schließt zuerst offene Lobby-Modals, bevor die TV-Lobby minimiert wird
+  useEffect(() => {
+    if (isInGame || !hasInnerModal) return;
+
+    const handleCaptureKeyDown = (e: KeyboardEvent) => {
+      const active = document.activeElement;
+      const isTextInput =
+        active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement;
+      const isBack =
+        e.key === 'Escape' ||
+        e.key === 'GoBack' ||
+        e.key === 'BrowserBack' ||
+        e.keyCode === 27 ||
+        e.keyCode === 10009 ||
+        e.keyCode === 461 ||
+        ((e.key === 'Backspace' || e.keyCode === 8) && !isTextInput);
+
+      if (!isBack) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      if (isGameSwitcherOpen && !isSwitchingGame) {
+        setIsGameSwitcherOpen(false);
+      } else if (isOptionsOpen) {
+        setIsOptionsOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleCaptureKeyDown, true);
+    return () => window.removeEventListener('keydown', handleCaptureKeyDown, true);
+  }, [hasInnerModal, isGameSwitcherOpen, isInGame, isOptionsOpen, isSwitchingGame]);
+
   const handleLeaveLobby = async () => {
     if (currentLobby) {
       await socketService.leaveLobby();
@@ -164,11 +272,48 @@ export function TvLobbyScreen({
     void handleLeaveLobby();
   };
 
-  const handleUpdateSettings = async (newSettings: Record<string, any>) => {
+  const handleUpdateSettings = async (newSettings: Record<string, unknown>) => {
     try {
       await socketService.updateLobbySettings(newSettings);
-    } catch (err: any) {
-      setErrorMsg(err.message);
+    } catch (err: unknown) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Optionen konnten nicht aktualisiert werden.'
+      );
+    }
+  };
+
+  const handleToggleVisibility = async () => {
+    if (!currentLobby || isUpdatingVisibility || currentLobby.isSimulated) return;
+    setIsUpdatingVisibility(true);
+    setErrorMsg(null);
+    try {
+      const updated = await socketService.setLobbyVisibility(!currentLobby.isPrivate);
+      setCurrentLobby(updated);
+    } catch (err: unknown) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Sichtbarkeit konnte nicht geändert werden.'
+      );
+    } finally {
+      setIsUpdatingVisibility(false);
+    }
+  };
+
+  const handleSwitchGame = async (gameId: string) => {
+    if (!currentLobby || isSwitchingGame) return;
+    if (gameId === currentLobby.gameId) {
+      setIsGameSwitcherOpen(false);
+      return;
+    }
+    setIsSwitchingGame(true);
+    setErrorMsg(null);
+    try {
+      const updated = await socketService.switchLobbyGame(gameId);
+      setCurrentLobby(updated);
+      setIsGameSwitcherOpen(false);
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Spiel konnte nicht gewechselt werden.');
+    } finally {
+      setIsSwitchingGame(false);
     }
   };
 
@@ -177,8 +322,8 @@ export function TvLobbyScreen({
     setIsStarting(true);
     try {
       await socketService.startLobby();
-    } catch (err: any) {
-      setErrorMsg(err.message);
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Spiel konnte nicht gestartet werden.');
       setIsStarting(false);
     }
   };
@@ -213,23 +358,37 @@ export function TvLobbyScreen({
     activePlayers.length <= maxPlayers &&
     activePlayers.every((p) => p.isReady);
 
+  const canManageLobbyControls = Boolean(
+    currentLobby && currentLobby.status === 'waiting' && !currentLobby.isSimulated
+  );
+
   return (
     <div
+      ref={lobbyRootRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={headingId}
       data-tv-scope="modal"
-      className="fixed inset-0 z-50 flex w-full flex-col overflow-hidden bg-[#1B2B40] text-white select-none animate-fade-in"
+      className="fixed inset-0 z-50 flex w-full flex-col overflow-hidden bg-[#0B1120] text-white select-none animate-fade-in"
     >
       <BackgroundCometCanvas opacity={0.85} />
 
-      <div className="safe-screen relative z-10 mx-auto flex flex-1 min-h-0 w-full max-w-[1600px] flex-col justify-between px-6 lg:px-10 py-4">
-        {/* Kopfzeile mit mittig zentriertem Spieltitel */}
-        <header className="relative grid w-full grid-cols-[1fr_auto_1fr] items-center gap-4 pb-3">
+      <div
+        inert={hasInnerModal}
+        aria-hidden={hasInnerModal}
+        className={`safe-screen relative z-10 mx-auto flex flex-1 min-h-0 w-full max-w-[1600px] flex-col justify-between px-6 lg:px-10 py-4 ${
+          hasInnerModal ? 'pointer-events-none' : ''
+        }`}
+      >
+        {/* Ruhige Konsolen-Kopfzeile mit mittig zentriertem Spieltitel */}
+        <header className="relative grid w-full shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b border-white/12 pb-3.5">
           <div className="flex min-w-0 items-center justify-start gap-3">
             <button
               type="button"
               onClick={handleBack}
-              className="font-arcade inline-flex h-11 shrink-0 items-center gap-2 rounded-xl border border-white/25 bg-white/[0.06] px-4 text-sm tracking-wider text-white uppercase hover:bg-white/15 cursor-pointer"
+              className="font-arcade inline-flex min-h-[44px] h-11 shrink-0 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 text-sm tracking-wider text-white uppercase transition-colors hover:bg-white/12 cursor-pointer"
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>ZURÜCK</span>
             </button>
 
@@ -237,19 +396,22 @@ export function TvLobbyScreen({
               <button
                 type="button"
                 onClick={() => void handleLeaveLobby()}
-                className="font-arcade inline-flex h-11 shrink-0 items-center gap-2 rounded-xl border border-[#FDA4AF]/40 bg-[#E11D48]/20 px-4 text-sm tracking-wider text-[#FECDD3] uppercase hover:bg-[#E11D48]/35 cursor-pointer"
+                className="font-arcade inline-flex min-h-[44px] h-11 shrink-0 items-center gap-2 rounded-xl border border-[#FDA4AF]/35 bg-[#E11D48]/18 px-4 text-sm tracking-wider text-[#FECDD3] uppercase transition-colors hover:bg-[#E11D48]/30 cursor-pointer"
               >
-                <LogOut className="h-4 w-4" />
+                <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline">RAUM SCHLIESSEN</span>
               </button>
             )}
           </div>
 
-          <div className="flex items-center justify-center gap-2.5 px-2 text-center">
-            <Tv className="h-5 w-5 shrink-0 text-[#FBBF24]" />
-            <span className="font-arcade whitespace-nowrap text-lg lg:text-2xl tracking-wider text-white uppercase">
-              {activeGame.title}
-            </span>
+          <div className="flex items-center justify-center px-2 text-center">
+            <h1
+              id={headingId}
+              className="font-arcade inline-flex items-center gap-2.5 border-b-2 border-[#F59E0B] px-3 pb-1 whitespace-nowrap text-xl lg:text-2xl tracking-wider text-white uppercase"
+            >
+              <Tv className="h-5 w-5 shrink-0 text-[#FBBF24]" aria-hidden="true" />
+              <span>{activeGame.title}</span>
+            </h1>
           </div>
 
           <div className="flex min-w-0 items-center justify-end gap-3">
@@ -264,9 +426,9 @@ export function TvLobbyScreen({
               <button
                 type="button"
                 onClick={() => setIsOptionsOpen(true)}
-                className="font-arcade inline-flex h-11 shrink-0 items-center gap-2 rounded-xl border border-white/25 bg-white/[0.06] px-4 text-sm tracking-wider text-white uppercase hover:bg-white/15 cursor-pointer"
+                className="font-arcade inline-flex min-h-[44px] h-11 shrink-0 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 text-sm tracking-wider text-white uppercase transition-colors hover:bg-white/12 cursor-pointer"
               >
-                <SlidersHorizontal className="h-4 w-4 text-[#FBBF24]" />
+                <SlidersHorizontal className="h-4 w-4 shrink-0 text-[#FBBF24]" aria-hidden="true" />
                 <span>OPTIONEN</span>
               </button>
             )}
@@ -274,19 +436,19 @@ export function TvLobbyScreen({
         </header>
 
         {/* Hauptbühne */}
-        <main className="-mx-4 flex flex-1 min-h-0 w-[calc(100%+2rem)] flex-col items-center px-4 py-4 lg:py-6 overflow-y-auto">
+        <main className="flex flex-1 min-h-0 w-full flex-col overflow-y-auto px-2 py-4 lg:py-6">
           {!currentLobby ? (
-            <div className="my-auto flex flex-col items-center gap-4 text-center">
+            <div className="my-auto flex flex-col items-center gap-5 text-center">
               {isCreating ? (
                 <>
-                  <Loader2 className="h-12 w-12 animate-spin text-[#FBBF24]" />
-                  <span className="font-arcade text-lg tracking-wider text-[#CBD5E1] uppercase">
+                  <Loader2 className="h-12 w-12 animate-spin text-[#FBBF24]" aria-hidden="true" />
+                  <span className="font-arcade text-lg lg:text-xl tracking-wider text-[#CBD5E1] uppercase">
                     TV-RAUM WIRD ERSTELLT...
                   </span>
                 </>
               ) : (
                 <>
-                  <span className="font-arcade text-lg tracking-wider text-[#FECDD3] uppercase">
+                  <span className="font-arcade text-lg lg:text-xl tracking-wider text-[#FECDD3] uppercase">
                     TV-RAUM KONNTE NICHT ERSTELLT WERDEN
                   </span>
                   <OpenButton
@@ -295,55 +457,100 @@ export function TvLobbyScreen({
                     data-tv-autofocus="true"
                     onClick={() => void createTvLobby()}
                   >
-                    <RefreshCw className="h-4 w-4" />
+                    <RefreshCw className="h-4 w-4" aria-hidden="true" />
                     <span>ERNEUT VERSUCHEN</span>
                   </OpenButton>
                 </>
               )}
             </div>
           ) : (
-            <div className="my-auto grid w-full max-w-6xl grid-cols-1 lg:grid-cols-2 items-center gap-8 lg:gap-14">
-              {/* Links: Freistehender QR-Code + Raumcode ohne dunkle Box oder Beschreibungstexte */}
-              <div className="flex flex-col items-center gap-4 text-center">
-                <div className="rounded-3xl border-2 border-white/25 bg-white p-4 lg:p-5 shadow-[0_22px_50px_rgba(0,0,0,0.45)]">
+            <div className="my-auto mx-auto grid w-full max-w-6xl grid-cols-1 lg:grid-cols-2 items-center gap-10 lg:gap-16">
+              {/* Links: Kontrastreiches QR-Feld + 5-stelliger Raumcode ohne Kästen-Verschachtelung */}
+              <div className="flex flex-col items-center gap-5 text-center">
+                <div className="rounded-2xl bg-white p-4 lg:p-5 shadow-[0_20px_50px_rgba(2,6,23,0.55)]">
                   <canvas
                     ref={qrCanvasRef}
                     data-join-url={joinUrl}
                     aria-label={`QR-Code zum Beitreten: ${joinUrl}`}
-                    className="h-[clamp(180px,38vh,360px)] w-[clamp(180px,38vh,360px)] block"
+                    className="block h-[clamp(190px,38vh,360px)] w-[clamp(190px,38vh,360px)]"
                   />
                 </div>
 
-                <span className="font-arcade rounded-2xl border-2 border-[#F59E0B]/70 bg-[#F59E0B]/15 px-7 py-2 text-3xl lg:text-4xl tracking-[0.22em] text-[#FDE68A] uppercase">
-                  {currentLobby.code}
-                </span>
+                <div className="flex flex-col items-center gap-1.5">
+                  <span className="font-arcade text-xs lg:text-sm tracking-[0.24em] text-[#94A3B8] uppercase">
+                    RAUMCODE
+                  </span>
+                  <span className="font-arcade border-b-2 border-[#F59E0B] px-4 pb-1 text-4xl lg:text-5xl tracking-[0.24em] pl-[calc(1rem+0.24em)] text-[#FDE68A] uppercase tabular-nums">
+                    {currentLobby.code}
+                  </span>
+                </div>
               </div>
 
-              {/* Rechts: Offenes Spieler-Raster & Start-Button ohne dunkle Container-Boxen */}
-              <div className="flex flex-col gap-8">
+              {/* Rechts: Offenes Spieler-Raster, Raumsteuerung & Spielstart */}
+              <div className="flex flex-col gap-7">
                 <LobbyPlayersGrid
                   players={activePlayers}
                   maxPlayers={maxPlayers}
                   minPlayers={minPlayers}
                   readyCount={readyCount}
-                  avatarSize={64}
+                  avatarSize={68}
                 />
 
-                <OpenButton
-                  fullWidth
-                  size="lg"
-                  variant="primary"
-                  data-tv-autofocus="true"
-                  disabled={!allReady || isStarting || isConnectionBlocked}
-                  onClick={() => void handleStartGame()}
-                  className="h-14 text-base lg:text-lg"
-                >
-                  {activePlayers.length < minPlayers
-                    ? `WARTE AUF SPIELER (${activePlayers.length}/${minPlayers})`
-                    : !allReady
-                      ? `WARTE AUF BEREIT (${readyCount}/${activePlayers.length})`
-                      : 'SPIEL AUF TV STARTEN'}
-                </OpenButton>
+                <div className="flex flex-col gap-3.5 border-t border-white/12 pt-6">
+                  {canManageLobbyControls && (
+                    <div className="grid grid-cols-2 gap-3">
+                      <OpenButton
+                        size="lg"
+                        variant="secondary"
+                        disabled={isConnectionBlocked || isSwitchingGame}
+                        onClick={() => setIsGameSwitcherOpen(true)}
+                        className="h-12 text-sm lg:text-base"
+                      >
+                        <Gamepad2 className="h-4 w-4 shrink-0 text-[#FBBF24]" aria-hidden="true" />
+                        <span>SPIEL WECHSELN</span>
+                      </OpenButton>
+
+                      <OpenButton
+                        size="lg"
+                        variant={currentLobby.isPrivate ? 'secondary' : 'outline-amber'}
+                        aria-pressed={!currentLobby.isPrivate}
+                        aria-label={
+                          currentLobby.isPrivate
+                            ? 'Raum-Sichtbarkeit: Privat. Aktivieren für Öffentlich'
+                            : 'Raum-Sichtbarkeit: Öffentlich. Aktivieren für Privat'
+                        }
+                        disabled={isConnectionBlocked || isUpdatingVisibility}
+                        onClick={() => void handleToggleVisibility()}
+                        className="h-12 text-sm lg:text-base"
+                      >
+                        {isUpdatingVisibility ? (
+                          <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+                        ) : currentLobby.isPrivate ? (
+                          <Lock className="h-4 w-4 shrink-0 text-[#94A3B8]" aria-hidden="true" />
+                        ) : (
+                          <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        )}
+                        <span>{currentLobby.isPrivate ? 'PRIVAT' : 'ÖFFENTLICH'}</span>
+                      </OpenButton>
+                    </div>
+                  )}
+
+                  <OpenButton
+                    fullWidth
+                    size="lg"
+                    variant="primary"
+                    data-tv-autofocus="true"
+                    disabled={!allReady || isStarting || isConnectionBlocked}
+                    onClick={() => void handleStartGame()}
+                    className="h-14 text-base lg:text-lg"
+                  >
+                    {activePlayers.length < minPlayers
+                      ? `WARTE AUF SPIELER (${activePlayers.length}/${minPlayers})`
+                      : !allReady
+                        ? `WARTE AUF BEREIT (${readyCount}/${activePlayers.length})`
+                        : 'SPIEL STARTEN'}
+                  </OpenButton>
+                </div>
               </div>
             </div>
           )}
@@ -359,6 +566,16 @@ export function TvLobbyScreen({
           isHost={true}
           onUpdate={(s) => void handleUpdateSettings(s)}
           onClose={() => setIsOptionsOpen(false)}
+        />
+      )}
+
+      {canManageLobbyControls && currentLobby && (
+        <LobbyGameSwitcherModal
+          isOpen={isGameSwitcherOpen}
+          currentGameId={activeGame.id}
+          activeGuestCount={activePlayers.length}
+          onSelectGame={handleSwitchGame}
+          onClose={() => setIsGameSwitcherOpen(false)}
         />
       )}
     </div>

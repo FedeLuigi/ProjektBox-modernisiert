@@ -1,4 +1,5 @@
 import { io, Socket } from 'socket.io-client';
+import type { LobbyHostChangedPayload } from '@projektbox/shared/events';
 import { normalizeBackendBaseUrl } from '@projektbox/shared/utils';
 import type { ClientRole, Lobby, LobbySummary } from '../types/multiplayer';
 import {
@@ -506,6 +507,9 @@ class SocketService {
     sock.on('lobby:updated', ({ lobby }: { lobby?: Lobby }) => {
       if (lobby) this.syncLobbyTracking(lobby);
     });
+    sock.on('lobby:host-changed', ({ lobby }: { lobby?: Lobby }) => {
+      if (lobby) this.syncLobbyTracking(lobby);
+    });
     sock.on('game:started', ({ lobby }: { lobby?: Lobby }) => {
       if (lobby) this.syncLobbyTracking(lobby);
     });
@@ -959,6 +963,50 @@ class SocketService {
     });
   }
 
+  public async setLobbyVisibility(isPrivate: boolean): Promise<Lobby> {
+    if (this.isActionBlocked()) {
+      throw new Error('Verbindung unsicher – bitte warte auf die Wiederverbindung.');
+    }
+    const sock = this.connect();
+    const actionId = generateActionId();
+    return new Promise((resolve, reject) => {
+      sock.emit(
+        'lobby:set-visibility',
+        { isPrivate, actionId, expectedVersion: this.latestStateVersion },
+        (res: { success: boolean; lobby?: Lobby; error?: string }) => {
+          if (res?.success && res.lobby) {
+            this.syncLobbyTracking(res.lobby);
+            resolve(res.lobby);
+          } else {
+            reject(new Error(res?.error || 'Sichtbarkeit konnte nicht geändert werden.'));
+          }
+        }
+      );
+    });
+  }
+
+  public async transferHost(targetPlayerId: string): Promise<Lobby> {
+    if (this.isActionBlocked()) {
+      throw new Error('Verbindung unsicher – bitte warte auf die Wiederverbindung.');
+    }
+    const sock = this.connect();
+    const actionId = generateActionId();
+    return new Promise((resolve, reject) => {
+      sock.emit(
+        'lobby:transfer-host',
+        { targetPlayerId, actionId, expectedVersion: this.latestStateVersion },
+        (res: { success: boolean; lobby?: Lobby; error?: string }) => {
+          if (res?.success && res.lobby) {
+            this.syncLobbyTracking(res.lobby);
+            resolve(res.lobby);
+          } else {
+            reject(new Error(res?.error || 'Host-Rolle konnte nicht übertragen werden.'));
+          }
+        }
+      );
+    });
+  }
+
   public async toggleReady(): Promise<Lobby> {
     if (this.isActionBlocked()) {
       throw new Error('Verbindung unsicher – Aktion blockiert bis Verbindung steht.');
@@ -1187,15 +1235,7 @@ class SocketService {
     return this.addSocketListener('lobby:player-offline', cb);
   }
 
-  public onHostChanged(
-    cb: (data: {
-      lobby: Lobby;
-      newHostId: string;
-      newHostName: string;
-      previousHostId: string;
-      reason: string;
-    }) => void
-  ): () => void {
+  public onHostChanged(cb: (data: LobbyHostChangedPayload) => void): () => void {
     return this.addSocketListener('lobby:host-changed', cb);
   }
 
