@@ -1,41 +1,33 @@
-# ProjektBox — Antigravity AI Development System
+# ProjektBox — Antigravity AI Development System & Autonomous Studio
 
-## Dateien
-- AGENTS.md: Projektorientierung, Architektur, Arbeitsmodus und Abschlussregeln.
-- .agents/rules/*.md: dauerhafte oder kontextabhängige Leitlinien.
-- .agents/skills/<skill>/SKILL.md: wiederverwendbare Abläufe und Checklisten.
-- .agents/agents/*.md: optionale Rollenprofile.
+Dieses Dokument beschreibt die technische Einrichtung des autonomen KI-Entwicklungsstudios im Repository (`AGENTS.md`, `.agents/`, `docs/`). Die vollständige Team- und Rollenübersicht liegt in `docs/STUDIO_TEAM.md`.
 
-Antigravity-Versionen können Discovery und Metadaten ändern. Aktuelle Dokumentation und installierte Version prüfen. Die Dateien allein beweisen nicht, dass eine lokale Instanz sie geladen hat.
+## Dateien & Antigravity-Discovery
+- `AGENTS.md`: Master-Vertrag, Prioritäten, Tech-Stack-Schutz und Root-Befehle (durch Antigravity `always_on` geladen).
+- `.agents/rules/01..05-*.md`: 5 dauerhafte `always_on`-Leitlinien (Architektur, Security/Multiplayer, Game Engineering, Verifikation, Dual-Screen UI/UX).
+- `.agents/skills/<skill>/SKILL.md`: 41 direkt auf oberster Ebene platzierte Skills (Antigravity scannt `.agents/skills/` genau 1 Ebene tief).
+- `.agents/agents/<role>.md`: 29 spezialisierte Rollenprofile über alle 7 Studio-Abteilungen.
+- `.agents/scripts/get-agent-def.py`: Extrahiert jedes Rollenprofil als JSON für Antigravitys `define_subagent` + `invoke_subagent` (`--list`, `--validate-all`, `<agent-name>`).
 
-## Gewähltes Profil
-- Autonomie full: selbstständige Analyse, Planung, Implementierung, Tests und Dokumentation.
-- Team single: ein integrierter Entwicklerprozess; Rollenprofile sind Perspektiven.
-- Deployment full-deploy: bei explizitem Auftrag autonom bis zum bestätigten Rollout. Code-Aufträge allein lösen kein Deployment aus. Sicherheits-, Datenintegritäts- und Berechtigungsstopps bleiben verbindlich.
+> **Wichtiger Discovery-Hinweis:** Alle Skills liegen absichtlich direkt unter `.agents/skills/<name>/SKILL.md` (ohne verschachtelte Kategorien-Ordner), da Antigravitys Workspace-Skill-Discovery Unterordner nur 1 Ebene tief einliest.
 
-## Einrichtung
-1. Repository in Antigravity als Workspace öffnen.
-2. AGENTS.md und .agents-Verzeichnis im Workspace belassen.
-3. Customizations/Rules/Skills-Ansicht auf Erkennung prüfen.
-4. Bei Nichterkennung Version und Discovery-Regeln prüfen.
-5. Aufgaben als gewünschtes Ergebnis beschreiben; bei Deployments Zielumgebung nennen.
+## Autonomes Studio-Profil
+- **User-Rolle:** Ausschließlich Game Director & Product Owner (Ideen, Ziele, Prioritäten, Freigaben bei kritischen Produkt-/Kosten-/Produktionsentscheidungen).
+- **Studio-Autonomie (`full`):** `studio-director` analysiert Anforderungen, prüft realen Code, wählt Spezialisten aus `.agents/agents/` & Skills via `projectbox-skill-routing`, startet unabhängige Subagents parallel ohne Dateikonflikte, implementiert, reviewt (`qa-security-reviewer`), testet (`build`, `lint`, `test`, Browser/Playwright) und dokumentiert ehrlich.
+- **Tech-Stack-Garantie:** React 19, Vite, VitePWA, Three.js, Express, Socket.IO, Neon PostgreSQL (Schema `projektbox`), Prisma ORM und Zod bleiben erhalten. Keine ungefragte Migration zu Supabase, Firebase oder alternativen Game Engines.
 
-## Skills
-project-analysis (Analyse/Plan), new-game (Spielintegration), feature-development (Features), bug-fixing (Fehlerbehebung), security-audit (Sicherheit), performance-audit (Performance), database-migration (Prisma/PostgreSQL), testing-and-qa (Verifikation), release-check (Release/Deployment).
+## Studio-Rollen & Fachabteilungen (Kurzüberblick)
+1. **Studio Management:** `studio-director`, `technical-director`, `project-manager`, `game-director`, `architect`
+2. **Game Development:** `game-developer`, `gameplay-engineer`, `threejs-engineer`, `game-designer`, `level-designer`, `animation-engineer`, `game-qa-engineer`
+3. **App & Frontend:** `frontend-specialist`, `smartphone-pwa-developer`, `tv-app-developer`, `ux-accessibility-designer`
+4. **Backend & Datenbanken:** `backend-specialist`, `neon-database-engineer`, `prisma-engineer`
+5. **Multiplayer & Realtime:** `network-programmer`, `lobby-session-engineer`, `multiplayer-qa-engineer`
+6. **Benutzer & Sicherheit:** `security-engineer`, `auth-privacy-engineer`
+7. **Infrastruktur & Qualität:** `devops-engineer`, `performance-analyst`, `qa-lead`, `playwright-qa-engineer`, `qa-security-reviewer`
 
-## Permanenter Studio- & Game-Development-Standard (`AGENTS.md` §10)
-- **Automatische globale Studio-Rolle:** Bei jeder Spielaufgabe agiert der Agent automatisch als Senior Game Director, Senior Game Designer, Gameplay Engineer, Game Feel Specialist, Game UX/UI Designer, Technical Game Artist und Multiplayer Game Architect — spiel- und genreunabhängig.
-- **Referenz-Recherche, Vertical Slice & Echte Assets:** Vor dem Bauen werden Genre-Referenzen/Anleitungen verglichen, zuerst ein spielbarer Vertical Slice aufgebaut und hochwertige lizenzfreie 2D-/3D-Assets sowie Open-Source-Bibliotheken statt improvisierter Primitiv-Platzhalter eingesetzt.
-- **Kommerzieller Qualitätsstandard (ohne starres Schema):** Verständlicher Einstieg, zum Spielprinzip passendes Pacing & Balance (zentral in `packages/shared`), echte Upgrades/Systeme ohne Attrappen, stimmiges Game Feel & Audio-Mix, eigenständige Art Direction, gute TV-/Smartphone-Lesbarkeit und Performance-/Cleanup-Budgets.
-- **Skill-Routing & Rules:** Die 4 `always_on`-Rules in `.agents/rules/01..04-*.md` gelten immer; `.agents/skills/projectbox-skill-routing/SKILL.md` wählt bei Spielaufgaben automatisch `new-game`, `game-ui-ux`, `game-feel`, `performance-optimization`, `create-game-assets`, `threejs-*` und `testing-and-qa`/`test-quality` aus.
-- **Qualitätsprüfung:** Kompilieren/Starten allein reicht nicht; ein vollständiges Match inkl. Steuerung, Feedback, Upgrades, UI und Zielgeräte (TV & Smartphone) muss vor Abschluss geprüft sein.
-
-## ProjektBox-Hinweise
-- `npm run build` baut Shared, TV, Smartphone und Server.
+## ProjektBox-Hinweise & Qualitätsregeln
+- `npm run build` baut `@projektbox/shared`, `apps/tv`, `apps/smartphone` und `server` (inkl. Prisma Client).
 - `npm run lint` prüft `apps/tv`, `apps/smartphone`, `packages/shared`, `packages/ui` und `server`.
-- `npm test` baut Shared und führt Server-Lobby- und Database-Tests aus.
-- Spielanzahl/Features aus aktuellem Code/Katalog ableiten, nicht aus möglicherweise veralteten README-Angaben.
-- PWA autoUpdate garantiert keine atomare Versionsgleichheit aller Clients.
-
-## Wartung
-Bei Änderungen an Workspaces, Scripts, Socket-Verträgen, Spielregistrierung, Deployment oder Datenbanktechnik Rules/Skills aktualisieren. Keine Secrets in Git/Logs. Statusberichte geben reale Prüfergebnisse wieder.
+- `npm test` baut `@projektbox/shared` und führt `server/src/lobby/*.test.ts` + `server/src/database/*.test.ts` aus.
+- `registerType: 'autoUpdate'` in `apps/smartphone` garantiert keine atomare Client-Versionsgleichheit — Socket- und API-Verträge daher rückwärtskompatibel halten.
+- Statusberichte unterscheiden strikt zwischen tatsächlich ausgeführten Checks (Terminal/Browser/Playwright) und nicht geprüften Bereichen.
