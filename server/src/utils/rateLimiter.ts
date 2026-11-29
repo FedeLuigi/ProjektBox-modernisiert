@@ -306,3 +306,67 @@ export function cleanupSocketRateLimit(socketId: string): void {
   memoryStore.cleanupPrefixSync(`${socketId}:`);
   void activeStore.cleanupPrefix(`${socketId}:`);
 }
+
+interface HttpRateWindowEntry {
+  count: number;
+  resetAt: number;
+}
+
+/**
+ * Einfacher In-Memory HTTP Rate-Limiter pro IP-Adresse (mit automatischem Window-Reset & Bereinigung).
+ */
+export class HttpIpRateLimiter {
+  private readonly windows = new Map<string, HttpRateWindowEntry>();
+  private readonly maxRequests: number;
+  private readonly windowMs: number;
+
+  constructor(options: { maxRequests?: number; windowMs?: number } = {}) {
+    this.maxRequests = options.maxRequests ?? 20;
+    this.windowMs = options.windowMs ?? 60_000;
+  }
+
+  public consume(
+    key: string,
+    nowMs = Date.now()
+  ): { allowed: boolean; remaining: number; retryAfterSeconds: number } {
+    if (this.windows.size > 1000) {
+      for (const [k, entry] of this.windows.entries()) {
+        if (nowMs >= entry.resetAt) {
+          this.windows.delete(k);
+        }
+      }
+    }
+
+    const existing = this.windows.get(key);
+    if (!existing || nowMs >= existing.resetAt) {
+      this.windows.set(key, {
+        count: 1,
+        resetAt: nowMs + this.windowMs,
+      });
+      return {
+        allowed: true,
+        remaining: Math.max(0, this.maxRequests - 1),
+        retryAfterSeconds: Math.ceil(this.windowMs / 1000),
+      };
+    }
+
+    if (existing.count >= this.maxRequests) {
+      return {
+        allowed: false,
+        remaining: 0,
+        retryAfterSeconds: Math.max(1, Math.ceil((existing.resetAt - nowMs) / 1000)),
+      };
+    }
+
+    existing.count += 1;
+    return {
+      allowed: true,
+      remaining: Math.max(0, this.maxRequests - existing.count),
+      retryAfterSeconds: Math.max(1, Math.ceil((existing.resetAt - nowMs) / 1000)),
+    };
+  }
+
+  public reset(): void {
+    this.windows.clear();
+  }
+}

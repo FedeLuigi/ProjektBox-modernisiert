@@ -1,5 +1,6 @@
 export * from './data/games';
 export * from './services/socket';
+export * from './services/auth';
 export * from './utils/userProfile';
 export * from './utils/soundEffects';
 export * from './utils/qrCodeHelper';
@@ -9,6 +10,8 @@ export * from './games/registry';
 export * from './games/types';
 export * from './components/Avatar';
 export * from './components/AvatarCustomizerModal';
+export * from './components/AccountAuthModal';
+export * from './components/LeaderboardModal';
 export * from './components/CustomAvatarCreatorModal';
 export * from './components/BackgroundCometCanvas';
 export * from './components/IslandBackground';

@@ -20,8 +20,47 @@ model Player {
   stats        PlayerStats[]
   sessions     Session[]
   participants LobbyParticipant[]
+  account      UserAccount?
 
   @@index([lastSeenAt])
+  @@schema("projektbox")
+}
+
+model UserAccount {
+  id                String         @id @default(cuid())
+  playerId          String         @unique
+  email             String         @unique
+  passwordHash      String
+  emailVerified     Boolean        @default(false)
+  emailVerifiedAt   DateTime?
+  role              String         @default("player")
+  privacyAcceptedAt DateTime?
+  failedLoginCount  Int            @default(0)
+  lockedUntil       DateTime?
+  lastLoginAt       DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  player Player         @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  tokens AccountToken[]
+
+  @@index([email])
+  @@schema("projektbox")
+}
+
+model AccountToken {
+  id         String    @id @default(cuid())
+  accountId  String
+  purpose    String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  account UserAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, purpose])
+  @@index([expiresAt])
   @@schema("projektbox")
 }
 

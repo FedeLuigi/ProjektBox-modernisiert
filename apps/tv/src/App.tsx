@@ -1,8 +1,10 @@
 import { useCallback, useMemo, useState, useEffect, useRef } from 'react';
 import type { Lobby, NavSection } from '@projektbox/shared/types';
 import {
+  AccountAuthModal,
   GAMES,
   IslandBackground,
+  LeaderboardModal,
   SettingsSheet,
   SimulationModal,
   SplashScreen,
@@ -14,6 +16,7 @@ import {
   saveFavoriteGameIds,
   socketService,
   syncBackgroundMusic,
+  useAccountSession,
   useUserProfile,
   type Game,
   type RecentGameEntry,
@@ -25,6 +28,7 @@ import { useTvRemoteNavigation } from './utils/tvNavigation';
 
 export function App() {
   const userProfile = useUserProfile();
+  const accountSession = useAccountSession();
 
   const [showSplash, setShowSplash] = useState(true);
   const [isMenuPrepared, setIsMenuPrepared] = useState(false);
@@ -43,6 +47,24 @@ export function App() {
   const [restoredLobby, setRestoredLobby] = useState<Lobby | null>(null);
   const [activeLobby, setActiveLobby] = useState<Lobby | null>(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
+  const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false);
+
+  const wasOverlayOpenRef = useRef(false);
+  const lastFocusedBeforeOverlayRef = useRef<HTMLElement | null>(null);
+
+  const captureFocusBeforeOverlay = useCallback(() => {
+    if (lastFocusedBeforeOverlayRef.current?.isConnected) return;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active !== document.body) {
+      lastFocusedBeforeOverlayRef.current = active;
+      return;
+    }
+    const tvFocused = document.querySelector<HTMLElement>('[data-tv-focused="true"]');
+    if (tvFocused) {
+      lastFocusedBeforeOverlayRef.current = tvFocused;
+    }
+  }, []);
 
   const [soundEnabled, setSoundEnabled] = useState(() => {
     try {
@@ -156,6 +178,7 @@ export function App() {
 
   const handleLaunchTvGame = useCallback(
     async (game: Game) => {
+      captureFocusBeforeOverlay();
       setRecentEntries(recordGamePlayed(game.id));
       if (activeLobby && !activeLobby.isSimulated && activeLobby.gameId === game.id) {
         setRestoredLobby(activeLobby);
@@ -185,7 +208,7 @@ export function App() {
       setRestoredLobby(null);
       setTvGame(game);
     },
-    [activeLobby, userProfile.id]
+    [activeLobby, captureFocusBeforeOverlay, userProfile.id]
   );
 
   const handleStartSimulation = useCallback(
@@ -217,6 +240,14 @@ export function App() {
       setShowSplash(false);
       return;
     }
+    if (isAccountModalOpen) {
+      setIsAccountModalOpen(false);
+      return;
+    }
+    if (isLeaderboardOpen) {
+      setIsLeaderboardOpen(false);
+      return;
+    }
     if (showSettings) {
       setShowSettings(false);
       return;
@@ -238,6 +269,8 @@ export function App() {
     }
   }, [
     activeLobby,
+    isAccountModalOpen,
+    isLeaderboardOpen,
     isStartingSimulation,
     showSettings,
     showSimulationModal,
@@ -247,13 +280,17 @@ export function App() {
 
   const activeScopeKey = showSplash
     ? 'splash'
-    : showSettings
-      ? 'settings'
-      : showSimulationModal
-        ? 'simulation'
-        : tvGame
-          ? `game:${tvGame.id}:${activeLobby?.status || 'lobby'}`
-          : `gallery:${activeSection}`;
+    : isAccountModalOpen
+      ? 'account'
+      : isLeaderboardOpen
+        ? 'leaderboard'
+        : showSettings
+          ? 'settings'
+          : showSimulationModal
+            ? 'simulation'
+            : tvGame
+              ? `game:${tvGame.id}:${activeLobby?.status || 'lobby'}`
+              : `gallery:${activeSection}`;
 
   useTvRemoteNavigation({
     enabled: true,
@@ -262,7 +299,36 @@ export function App() {
   });
 
   const hasActiveOverlay =
-    showSplash || Boolean(tvGame) || showSimulationModal || showSettings;
+    showSplash ||
+    Boolean(tvGame) ||
+    showSimulationModal ||
+    showSettings ||
+    isAccountModalOpen ||
+    isLeaderboardOpen;
+
+  useEffect(() => {
+    if (!isMenuPrepared) return;
+
+    if (hasActiveOverlay) {
+      wasOverlayOpenRef.current = true;
+      return;
+    }
+
+    if (wasOverlayOpenRef.current) {
+      wasOverlayOpenRef.current = false;
+      const prev = lastFocusedBeforeOverlayRef.current;
+      lastFocusedBeforeOverlayRef.current = null;
+
+      if (prev && prev.isConnected && !(prev as HTMLButtonElement).disabled) {
+        const timer = window.setTimeout(() => {
+          if (prev.isConnected && !(prev as HTMLButtonElement).disabled) {
+            prev.focus({ preventScroll: true });
+          }
+        }, 20);
+        return () => window.clearTimeout(timer);
+      }
+    }
+  }, [hasActiveOverlay, isMenuPrepared]);
 
   const filterCounts = useMemo<Partial<Record<NavSection, number>>>(
     () => ({ favorites: favoriteIds.length, recent: recentEntries.length }),
@@ -302,17 +368,32 @@ export function App() {
         >
           <TvHeader
             hasActiveLobby={Boolean(activeLobby)}
+            isGuest={accountSession.isGuest}
+            accountName={accountSession.user?.name}
             onOpenSimulation={() => {
+              captureFocusBeforeOverlay();
               setSimulationError(null);
               setShowSimulationModal(true);
             }}
             onOpenActiveLobby={() => {
               if (!activeLobby) return;
+              captureFocusBeforeOverlay();
               const matched = GAMES.find((g) => g.id === activeLobby.gameId) || GAMES[0];
               setRestoredLobby(activeLobby);
               setTvGame(matched);
             }}
-            onOpenSettings={() => setShowSettings(true)}
+            onOpenLeaderboard={() => {
+              captureFocusBeforeOverlay();
+              setIsLeaderboardOpen(true);
+            }}
+            onOpenAccount={() => {
+              captureFocusBeforeOverlay();
+              setIsAccountModalOpen(true);
+            }}
+            onOpenSettings={() => {
+              captureFocusBeforeOverlay();
+              setShowSettings(true);
+            }}
           />
 
           <main className="relative flex flex-1 min-h-0 w-full flex-col">
@@ -385,6 +466,24 @@ export function App() {
           } catch {
             // ignore
           }
+        }}
+      />
+
+      <AccountAuthModal
+        isOpen={isAccountModalOpen}
+        onClose={() => setIsAccountModalOpen(false)}
+        onOpenLeaderboard={() => {
+          setIsAccountModalOpen(false);
+          setIsLeaderboardOpen(true);
+        }}
+      />
+
+      <LeaderboardModal
+        isOpen={isLeaderboardOpen}
+        onClose={() => setIsLeaderboardOpen(false)}
+        onOpenAccount={() => {
+          setIsLeaderboardOpen(false);
+          setIsAccountModalOpen(true);
         }}
       />
     </div>

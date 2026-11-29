@@ -86,6 +86,7 @@ export interface LobbyManagerCallbacks {
   onLobbyUpdated?: (lobby: Lobby) => void;
   onLobbyExpired?: (lobby: Lobby) => void;
   onLobbyRemoved?: (lobbyId: string) => void;
+  onSessionsRevoked?: (socketIds: string[], reason: string) => void;
 }
 
 export { getDefaultSettings };
@@ -1507,6 +1508,127 @@ export class LobbyManager {
     this.persistSnapshot();
 
     return { lobby, player };
+  }
+
+  /**
+   * Synchronisiert Name und Avatar eines Spielers in einer eventuell aktiven Lobby (z. B. nach Account-Update via HTTP).
+   */
+  public syncPlayerProfileByPlayerId(
+    playerId: string,
+    profile: { name: string; avatar: Record<string, any> }
+  ): Lobby | undefined {
+    const lobby = this.getLobbyByPlayerId(playerId);
+    if (!lobby) return undefined;
+    const player = lobby.players.find((p) => p.id === playerId);
+    if (!player) return undefined;
+
+    player.name = profile.name;
+    player.avatar = profile.avatar;
+    lobby.stateVersion += 1;
+    lobby.lastActivityAt = Date.now();
+    this.persistSnapshot();
+    this.callbacks.onLobbyUpdated?.(lobby);
+    return lobby;
+  }
+
+  /**
+   * Überträgt eine aktive Lobby-Bindung bei Session-Rotation (z. B. Gast-zu-Account-Upgrade oder Passwortwechsel).
+   */
+  public transferSessionToNewSession(
+    oldSessionId: string,
+    newSessionId: string,
+    playerId: string,
+    profile?: { name: string; avatar: Record<string, any> }
+  ): void {
+    const oldSession = this.sessionManager.getRawRecord(oldSessionId);
+    const lobby =
+      (oldSession?.lobbyId ? this.lobbies.get(oldSession.lobbyId) : undefined) ??
+      this.getLobbyByPlayerId(playerId);
+
+    if (lobby) {
+      const player = lobby.players.find((p) => p.id === playerId);
+      if (player) {
+        player.sessionId = newSessionId;
+        if (profile) {
+          player.name = profile.name;
+          player.avatar = profile.avatar;
+        }
+        this.sessionManager.setLobbyBinding(newSessionId, lobby.id, lobby.code);
+        lobby.stateVersion += 1;
+        lobby.lastActivityAt = Date.now();
+        this.callbacks.onLobbyUpdated?.(lobby);
+      }
+    }
+    this.persistSnapshot();
+  }
+
+  public saveSessionsSnapshot(): void {
+    this.persistSnapshot();
+  }
+
+  /**
+   * Widerruft alle Sessions eines Spielers und benachrichtigt betroffene aktive Sockets sofort.
+   */
+  public revokeSessionsForPlayer(
+    playerId: string,
+    reason = 'revoked',
+    exceptSessionId?: string
+  ): number {
+    const socketIds = new Set(
+      this.sessionManager.getActiveSocketIdsByPlayerId(playerId, exceptSessionId)
+    );
+    if (!exceptSessionId) {
+      for (const [sockId, mapping] of this.socketToPlayer.entries()) {
+        if (mapping.playerId === playerId) {
+          socketIds.add(sockId);
+        }
+      }
+    }
+    const revokedCount = this.sessionManager.revokeSessionsByPlayerId(
+      playerId,
+      reason,
+      exceptSessionId
+    );
+    if (socketIds.size > 0) {
+      this.callbacks.onSessionsRevoked?.(Array.from(socketIds), reason);
+    }
+    return revokedCount;
+  }
+
+  /**
+   * Entfernt alle Socket-Mappings eines gelöschten Kontos und verlässt eine laufende Lobby sauber.
+   */
+  public purgeDeletedPlayer(playerId: string): void {
+    this.stateStore.markPlayerDeleted?.(playerId);
+    const matchingSockets: string[] = [];
+    for (const [sockId, mapping] of this.socketToPlayer.entries()) {
+      if (mapping.playerId === playerId) {
+        matchingSockets.push(sockId);
+      }
+    }
+    const lobby = this.getLobbyByPlayerId(playerId);
+    if (lobby) {
+      const player = lobby.players.find((p) => p.id === playerId);
+      if (player?.socketId) {
+        matchingSockets.push(player.socketId);
+      }
+    }
+    this.revokeSessionsForPlayer(playerId, 'account_deleted');
+    this.leaveCurrentLobby(matchingSockets[0] || '', playerId);
+    const updatedLobby = lobby ? this.lobbies.get(lobby.id) : undefined;
+    if (updatedLobby) {
+      const residualPlayer = updatedLobby.players.find((p) => p.id === playerId);
+      if (residualPlayer) {
+        residualPlayer.name = 'Gelöschter Spieler';
+        residualPlayer.avatar = {};
+        residualPlayer.sessionId = undefined;
+        residualPlayer.socketId = '';
+      }
+    }
+    for (const sockId of matchingSockets) {
+      this.socketToPlayer.delete(sockId);
+    }
+    this.persistSnapshot();
   }
 
   public leaveCurrentLobby(

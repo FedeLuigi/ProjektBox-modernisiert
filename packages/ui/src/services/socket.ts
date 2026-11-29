@@ -61,6 +61,7 @@ class SocketService {
   private metaListeners = new Set<(meta: ConnectionMeta) => void>();
 
   private activeLobbyId: string | null = null;
+  private activeLobbyStatus: Lobby['status'] | null = null;
   private latestStateVersion = 0;
   private intentionalDisconnect = false;
   private wasConnectedOnce = false;
@@ -143,6 +144,10 @@ class SocketService {
     }
   }
 
+  public getClientRole(): ClientRole {
+    return this.clientRole;
+  }
+
   public setClientRole(role: ClientRole): void {
     if (this.clientRole !== role) {
       this.clientRole = role;
@@ -155,7 +160,7 @@ class SocketService {
     return `${SESSION_TOKEN_STORAGE_KEY}_${this.clientRole}`;
   }
 
-  private getCrossOriginSessionToken(): string | null {
+  public getCrossOriginSessionToken(): string | null {
     if (this.crossOriginSessionToken) return this.crossOriginSessionToken;
     if (typeof window !== 'undefined') {
       try {
@@ -171,17 +176,31 @@ class SocketService {
     return null;
   }
 
-  private setCrossOriginSessionToken(token: string | null): void {
-    this.crossOriginSessionToken = token;
+  public setCrossOriginSessionToken(token?: string | null): void {
+    const normalized = token ?? null;
+    this.crossOriginSessionToken = normalized;
     if (typeof window !== 'undefined') {
       try {
-        if (token) {
-          window.sessionStorage.setItem(this.getTokenStorageKey(), token);
+        if (normalized) {
+          window.sessionStorage.setItem(this.getTokenStorageKey(), normalized);
         } else {
           window.sessionStorage.removeItem(this.getTokenStorageKey());
         }
       } catch {
         // ignore sessionStorage failure
+      }
+    }
+  }
+
+  public applyAuthSessionToken(token?: string | null, playerId?: string): void {
+    if (token !== undefined) {
+      this.setCrossOriginSessionToken(token);
+      this.sessionEnsured = Boolean(token);
+    }
+    if (playerId) {
+      this.sessionEnsured = true;
+      if (playerId !== getUserProfile().id) {
+        saveUserProfile({ id: playerId });
       }
     }
   }
@@ -224,6 +243,10 @@ class SocketService {
     const apiEnv = normalizeBaseUrl(import.meta.env.VITE_API_URL);
     if (apiEnv) return apiEnv;
     return this.getSocketUrl();
+  }
+
+  public isCrossOriginApi(): boolean {
+    return this.isCrossOriginTarget(this.getApiBaseUrl());
   }
 
   private isCrossOriginTarget(baseUrl: string): boolean {
@@ -529,6 +552,7 @@ class SocketService {
 
     sock.on('session:expired', (payload?: { message?: string }) => {
       this.activeLobbyId = null;
+      this.activeLobbyStatus = null;
       this.reconnectToken = undefined;
       this.stopHeartbeat();
       this.updateConnectionMeta({
@@ -540,6 +564,7 @@ class SocketService {
 
     sock.on('session:conflict', (payload?: { message?: string }) => {
       this.activeLobbyId = null;
+      this.activeLobbyStatus = null;
       this.reconnectToken = undefined;
       this.intentionalDisconnect = true;
       this.stopHeartbeat();
@@ -553,6 +578,7 @@ class SocketService {
 
     sock.on('lobby:expired', () => {
       this.activeLobbyId = null;
+      this.activeLobbyStatus = null;
       this.reconnectToken = undefined;
     });
 
@@ -584,10 +610,12 @@ class SocketService {
     if (lobby.status === 'expired') {
       if (this.activeLobbyId === lobby.id) {
         this.activeLobbyId = null;
+        this.activeLobbyStatus = null;
       }
       return;
     }
     this.activeLobbyId = lobby.id;
+    this.activeLobbyStatus = lobby.status;
     if (typeof lobby.stateVersion === 'number') {
       this.latestStateVersion = lobby.stateVersion;
     }
@@ -633,6 +661,7 @@ class SocketService {
           } else {
             if (res?.error?.toLowerCase().includes('abgelaufen')) {
               this.activeLobbyId = null;
+              this.activeLobbyStatus = null;
               this.reconnectToken = undefined;
               this.updateConnectionMeta({
                 status: 'expired',
@@ -714,6 +743,44 @@ class SocketService {
     );
   }
 
+  public isInActiveMatch(): boolean {
+    return Boolean(
+      this.activeLobbyId &&
+        (this.activeLobbyStatus === 'starting' ||
+          this.activeLobbyStatus === 'in_progress' ||
+          this.activeLobbyStatus === 'paused')
+    );
+  }
+
+  /**
+   * Trennt einen bestehenden Socket nur außerhalb aktiver Matches sauber
+   * und verbindet mit dem aktuellen Session-Token (socket.auth) neu.
+   */
+  public async reconnectWithSession(): Promise<boolean> {
+    if (this.isInActiveMatch()) {
+      return false;
+    }
+
+    const hadSocket = Boolean(this.socket);
+    this.sessionEnsured = false;
+
+    if (hadSocket) {
+      this.disconnect();
+      this.intentionalDisconnect = false;
+      try {
+        await this.ensureConnectedWithSession();
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    this.activeLobbyId = null;
+    this.activeLobbyStatus = null;
+    this.reconnectToken = undefined;
+    return true;
+  }
+
   public disconnect() {
     this.intentionalDisconnect = true;
     this.stopHeartbeat();
@@ -726,6 +793,7 @@ class SocketService {
       this.socket = null;
     }
     this.activeLobbyId = null;
+    this.activeLobbyStatus = null;
     this.reconnectToken = undefined;
     this.wasConnectedOnce = false;
     this.updateConnectionMeta({
@@ -738,6 +806,7 @@ class SocketService {
   public setActiveLobbyId(id: string | null) {
     this.activeLobbyId = id;
     if (!id) {
+      this.activeLobbyStatus = null;
       this.reconnectToken = undefined;
     }
   }
@@ -1174,12 +1243,14 @@ class SocketService {
   public async leaveLobby(): Promise<void> {
     if (!this.socket || !this.socket.connected) {
       this.activeLobbyId = null;
+      this.activeLobbyStatus = null;
       this.reconnectToken = undefined;
       return;
     }
     return new Promise((resolve) => {
       this.socket?.emit('lobby:leave', () => {
         this.activeLobbyId = null;
+        this.activeLobbyStatus = null;
         this.reconnectToken = undefined;
         resolve();
       });

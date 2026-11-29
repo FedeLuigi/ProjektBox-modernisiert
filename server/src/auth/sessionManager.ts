@@ -310,6 +310,48 @@ export class SessionManager {
     session.activeSocketId = undefined;
   }
 
+  /**
+   * Liefert alle aktiven Socket-IDs eines Spielers (optional ohne eine bestimmte Session).
+   */
+  public getActiveSocketIdsByPlayerId(playerId: string, exceptSessionId?: string): string[] {
+    if (!playerId) return [];
+    const socketIds: string[] = [];
+    for (const session of this.sessions.values()) {
+      if (
+        session.playerId === playerId &&
+        !session.revoked &&
+        session.sessionId !== exceptSessionId &&
+        session.activeSocketId
+      ) {
+        socketIds.push(session.activeSocketId);
+      }
+    }
+    return socketIds;
+  }
+
+  /**
+   * Widerruft alle aktiven Sessions eines Benutzers (z. B. nach Passwort-Reset oder Konto-Löschung).
+   */
+  public revokeSessionsByPlayerId(
+    playerId: string,
+    reason = 'revoked',
+    exceptSessionId?: string
+  ): number {
+    if (!playerId) return 0;
+    let count = 0;
+    for (const session of this.sessions.values()) {
+      if (
+        session.playerId === playerId &&
+        !session.revoked &&
+        session.sessionId !== exceptSessionId
+      ) {
+        this.revokeSession(session.sessionId, reason);
+        count++;
+      }
+    }
+    return count;
+  }
+
   public invalidateLobbyAccess(sessionId: string): void {
     const session = this.sessions.get(sessionId);
     if (!session) return;

@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import type { Lobby, NavSection } from '@projektbox/shared/types';
 import {
+  AccountAuthModal,
   AvatarCustomizerModal,
   GAMES,
   IslandBackground,
+  LeaderboardModal,
   SettingsSheet,
   SimulationModal,
   SplashScreen,
@@ -18,6 +20,8 @@ import {
   saveUserProfile,
   socketService,
   syncBackgroundMusic,
+  updateAccountProfile,
+  useAccountSession,
   useUserProfile,
   type Game,
   type RecentGameEntry,
@@ -35,14 +39,25 @@ interface BeforeInstallPromptEvent extends Event {
 
 export function App() {
   const userProfile = useUserProfile();
+  const { isGuest, user: accountUser } = useAccountSession();
 
   const initialDeepLinkCode = useMemo(() => {
     if (typeof window === 'undefined') return null;
     return parseLobbyCode(window.location.href);
   }, []);
 
-  const [showSplash, setShowSplash] = useState(() => !initialDeepLinkCode);
-  const [isMenuPrepared, setIsMenuPrepared] = useState(() => Boolean(initialDeepLinkCode));
+  const hasInitialAccountQuery = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    const params = new URLSearchParams(window.location.search);
+    return params.has('verify') || params.has('reset');
+  }, []);
+
+  const [showSplash, setShowSplash] = useState(
+    () => !initialDeepLinkCode && !hasInitialAccountQuery
+  );
+  const [isMenuPrepared, setIsMenuPrepared] = useState(
+    () => Boolean(initialDeepLinkCode) || hasInitialAccountQuery
+  );
   const { hasUpdate, applyUpdate } = usePwaUpdate();
 
   const [isJoiningDeepLink, setIsJoiningDeepLink] = useState(Boolean(initialDeepLinkCode));
@@ -64,6 +79,8 @@ export function App() {
   const [activeLobby, setActiveLobby] = useState<Lobby | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showAvatarModal, setShowAvatarModal] = useState(false);
+  const [isAccountModalOpen, setIsAccountModalOpen] = useState(hasInitialAccountQuery);
+  const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false);
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 
   const [soundEnabled, setSoundEnabled] = useState(() => {
@@ -395,6 +412,7 @@ export function App() {
         return;
       }
       if (e.defaultPrevented) return;
+      if (isAccountModalOpen || isLeaderboardOpen) return;
       if (showSplash && (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter')) {
         handleSplashFinish();
         return;
@@ -433,6 +451,8 @@ export function App() {
     showSplash,
     showSettings,
     showAvatarModal,
+    isAccountModalOpen,
+    isLeaderboardOpen,
     multiplayerGame,
     activeLobby,
     showSimulationModal,
@@ -448,7 +468,9 @@ export function App() {
     showSimulationModal ||
     showTvJoinModal ||
     showSettings ||
-    showAvatarModal;
+    showAvatarModal ||
+    isAccountModalOpen ||
+    isLeaderboardOpen;
 
   useEffect(() => {
     if (hasActiveOverlay && document.activeElement instanceof HTMLElement) {
@@ -498,12 +520,17 @@ export function App() {
         >
           <MainMenuHeader
             avatar={userProfile.avatar}
-            playerName={userProfile.name}
+            playerName={userProfile.name || accountUser?.name}
             hasActiveLobby={Boolean(activeLobby)}
             hasAppUpdate={hasUpdate}
-            onOpenProfile={() => {
+            isGuestAccount={isGuest}
+            onOpenAccount={() => {
               triggerHaptic();
-              setShowAvatarModal(true);
+              setIsAccountModalOpen(true);
+            }}
+            onOpenLeaderboard={() => {
+              triggerHaptic();
+              setIsLeaderboardOpen(true);
             }}
             onOpenSimulation={() => {
               triggerHaptic();
@@ -615,11 +642,38 @@ export function App() {
           onClose={() => setShowAvatarModal(false)}
           config={userProfile.avatar}
           name={userProfile.name}
-          onSave={({ avatar, name }) => {
-            saveUserProfile({ avatar, name });
+          onSave={(updated) => {
+            saveUserProfile({ avatar: updated.avatar, name: updated.name });
+            if (!isGuest) {
+              void updateAccountProfile(updated.name, updated.avatar).catch((err) => {
+                console.warn('Konto-Profil-Aktualisierung fehlgeschlagen:', err);
+              });
+            }
           }}
         />
       )}
+
+      <AccountAuthModal
+        isOpen={isAccountModalOpen}
+        onClose={() => setIsAccountModalOpen(false)}
+        onOpenAvatarCustomizer={() => {
+          setIsAccountModalOpen(false);
+          setShowAvatarModal(true);
+        }}
+        onOpenLeaderboard={() => {
+          setIsAccountModalOpen(false);
+          setIsLeaderboardOpen(true);
+        }}
+      />
+
+      <LeaderboardModal
+        isOpen={isLeaderboardOpen}
+        onClose={() => setIsLeaderboardOpen(false)}
+        onOpenAccount={() => {
+          setIsLeaderboardOpen(false);
+          setIsAccountModalOpen(true);
+        }}
+      />
     </div>
   );
 }

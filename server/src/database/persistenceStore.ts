@@ -22,6 +22,7 @@ export interface PersistenceStore {
   queueSave(lobbies: Lobby[], sessions: PersistedSessionRecord[]): Promise<void>;
   recordCompletedResult(result: GameResultRecord, meta?: CompletedResultMetadata): void;
   getCompletedResults(): GameResultRecord[];
+  markPlayerDeleted?(playerId: string): void;
   flush(): Promise<void>;
   close(): Promise<void>;
 }
@@ -36,9 +37,19 @@ export class HybridPersistenceStore implements PersistenceStore {
   private readonly fallbackStore: StatePersistenceStore;
   private dbReady = false;
   private writeChain: Promise<void> = Promise.resolve();
+  private readonly deletedPlayerIds = new Set<string>();
 
   constructor(fallbackStore: StatePersistenceStore) {
     this.fallbackStore = fallbackStore;
+  }
+
+  public markPlayerDeleted(playerId: string): void {
+    if (!playerId) return;
+    if (this.deletedPlayerIds.size >= 5000) {
+      const oldest = this.deletedPlayerIds.values().next().value;
+      if (oldest) this.deletedPlayerIds.delete(oldest);
+    }
+    this.deletedPlayerIds.add(playerId);
   }
 
   public isPostgresActive(): boolean {
@@ -318,7 +329,12 @@ export class HybridPersistenceStore implements PersistenceStore {
         });
 
         for (const playerEntry of result.players) {
-          if (!playerEntry.id || playerEntry.id.startsWith('bot_') || playerEntry.id.startsWith('tv_')) {
+          if (
+            !playerEntry.id ||
+            playerEntry.id.startsWith('bot_') ||
+            playerEntry.id.startsWith('tv_') ||
+            this.deletedPlayerIds.has(playerEntry.id)
+          ) {
             continue;
           }
 
@@ -397,10 +413,16 @@ export class HybridPersistenceStore implements PersistenceStore {
         const now = new Date();
         const activeLobbyIds = lobbies.map((l) => l.id);
 
-        // 1. Echte Spielerprofile (nicht Bots/TV-Screens) vor Foreign-Key-Beziehungen absichern
+        // 1. Echte Spielerprofile (nicht Bots/TV-Screens/widerrufene Sessions/gelöschte Konten) vor Foreign-Key-Beziehungen absichern
         const humanPlayerMap = new Map<string, { name?: string; avatar?: any; lastSeenAt: Date }>();
         for (const sess of sessions) {
-          if (sess.playerId && !sess.playerId.startsWith('bot_') && !sess.playerId.startsWith('tv_')) {
+          if (
+            !sess.revoked &&
+            sess.playerId &&
+            !sess.playerId.startsWith('bot_') &&
+            !sess.playerId.startsWith('tv_') &&
+            !this.deletedPlayerIds.has(sess.playerId)
+          ) {
             humanPlayerMap.set(sess.playerId, {
               lastSeenAt: new Date(sess.lastSeenAt),
             });
@@ -408,7 +430,7 @@ export class HybridPersistenceStore implements PersistenceStore {
         }
         for (const lobby of lobbies) {
           for (const p of lobby.players) {
-            if (!p.isBot && !p.isTvScreen && p.id) {
+            if (!p.isBot && !p.isTvScreen && p.id && !this.deletedPlayerIds.has(p.id)) {
               humanPlayerMap.set(p.id, {
                 name: p.name,
                 avatar: p.avatar ?? {},
@@ -439,8 +461,14 @@ export class HybridPersistenceStore implements PersistenceStore {
           });
         }
 
-        // 2. Sessions synchronisieren
+        // 2. Sessions synchronisieren (gelöschte Konten niemals wiederherstellen)
         for (const s of sessions) {
+          if (
+            s.revokedReason === 'account_deleted' ||
+            this.deletedPlayerIds.has(s.playerId)
+          ) {
+            continue;
+          }
           const registeredPlayerId = humanPlayerMap.has(s.playerId) ? s.playerId : null;
           await tx.session.upsert({
             where: { sessionId: s.sessionId },

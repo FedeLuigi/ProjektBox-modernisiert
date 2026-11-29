@@ -79,6 +79,33 @@ export function registerSocketHandlers(
     oldSocket.disconnect(true);
   }
 
+  function disconnectRevokedSockets(socketIds: string[], reason: string) {
+    for (const socketId of socketIds) {
+      const sock = io.sockets.sockets.get(socketId);
+      if (!sock) continue;
+      sock.data.superseded = true;
+      sock.emit(SOCKET_EVENTS.SESSION_EXPIRED, {
+        reason,
+        message: 'Deine Sitzung ist abgelaufen oder wurde beendet.',
+      });
+      sock.disconnect(true);
+    }
+  }
+
+  function isSocketSessionRevoked(socket: Socket): boolean {
+    if (!socket.data.sessionId) return false;
+    if (manager.sessionManager.getSessionById(socket.data.sessionId)) {
+      return false;
+    }
+    socket.data.superseded = true;
+    socket.emit(SOCKET_EVENTS.SESSION_EXPIRED, {
+      reason: 'revoked',
+      message: 'Deine Sitzung ist abgelaufen oder wurde beendet.',
+    });
+    socket.disconnect(true);
+    return true;
+  }
+
   function emitLobbyEventPerViewer(
     rawOrSafeLobby: Lobby,
     eventName: string,
@@ -184,6 +211,9 @@ export function registerSocketHandlers(
     },
     onLobbyRemoved(lobbyId) {
       clearLobbyAutomations(lobbyId);
+    },
+    onSessionsRevoked(socketIds, reason) {
+      disconnectRevokedSockets(socketIds, reason);
     },
   });
 
@@ -302,7 +332,7 @@ export function registerSocketHandlers(
           error?: string;
         }) => void
       ) => {
-        if (socket.data.superseded) {
+        if (socket.data.superseded || isSocketSessionRevoked(socket)) {
           return callback?.({ success: false, error: 'Sitzung wurde in einem neuen Fenster übernommen.' });
         }
         if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.LOBBY_CREATE))) {
@@ -367,7 +397,7 @@ export function registerSocketHandlers(
           error?: string;
         }) => void
       ) => {
-        if (socket.data.superseded) {
+        if (socket.data.superseded || isSocketSessionRevoked(socket)) {
           return callback?.({ success: false, error: 'Sitzung wurde in einem neuen Fenster übernommen.' });
         }
         if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.LOBBY_SIMULATE))) {
@@ -456,7 +486,7 @@ export function registerSocketHandlers(
           error?: string;
         }) => void
       ) => {
-        if (socket.data.superseded) {
+        if (socket.data.superseded || isSocketSessionRevoked(socket)) {
           return callback?.({ success: false, error: 'Sitzung wurde in einem neuen Fenster übernommen.' });
         }
         if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.LOBBY_JOIN))) {
@@ -520,7 +550,7 @@ export function registerSocketHandlers(
         maybeCb?: (res: { success: boolean; lobby?: any; error?: string }) => void
       ) => {
         const { payload, callback } = unpackOptionalPayloadAndCallback(dataOrCb, maybeCb);
-        if (socket.data.superseded) {
+        if (socket.data.superseded || isSocketSessionRevoked(socket)) {
           return callback?.({ success: false, error: 'Veraltete Sitzung.' });
         }
         if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.LOBBY_READY))) {
@@ -573,7 +603,7 @@ export function registerSocketHandlers(
         data: unknown,
         callback?: (res: { success: boolean; lobby?: any; error?: string }) => void
       ) => {
-        if (socket.data.superseded) {
+        if (socket.data.superseded || isSocketSessionRevoked(socket)) {
           return callback?.({ success: false, error: 'Veraltete Sitzung.' });
         }
         if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.LOBBY_UPDATE_SETTINGS))) {
@@ -627,7 +657,7 @@ export function registerSocketHandlers(
         data: unknown,
         callback?: (res: { success: boolean; lobby?: any; error?: string }) => void
       ) => {
-        if (socket.data.superseded) {
+        if (socket.data.superseded || isSocketSessionRevoked(socket)) {
           return callback?.({ success: false, error: 'Veraltete Sitzung.' });
         }
         if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.LOBBY_SWITCH_MODE))) {
@@ -682,7 +712,7 @@ export function registerSocketHandlers(
         data: unknown,
         callback?: (res: { success: boolean; lobby?: any; error?: string }) => void
       ) => {
-        if (socket.data.superseded) {
+        if (socket.data.superseded || isSocketSessionRevoked(socket)) {
           return callback?.({ success: false, error: 'Veraltete Sitzung.' });
         }
         if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.LOBBY_SWITCH_GAME))) {
@@ -737,7 +767,7 @@ export function registerSocketHandlers(
         data: unknown,
         callback?: (res: { success: boolean; lobby?: any; error?: string }) => void
       ) => {
-        if (socket.data.superseded) {
+        if (socket.data.superseded || isSocketSessionRevoked(socket)) {
           return callback?.({ success: false, error: 'Veraltete Sitzung.' });
         }
         if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.LOBBY_SET_VISIBILITY))) {
@@ -795,7 +825,7 @@ export function registerSocketHandlers(
         data: unknown,
         callback?: (res: { success: boolean; lobby?: any; error?: string }) => void
       ) => {
-        if (socket.data.superseded) {
+        if (socket.data.superseded || isSocketSessionRevoked(socket)) {
           return callback?.({ success: false, error: 'Veraltete Sitzung.' });
         }
         if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.LOBBY_TRANSFER_HOST))) {
@@ -863,7 +893,7 @@ export function registerSocketHandlers(
         data: unknown,
         callback?: (res: { success: boolean; lobby?: any; error?: string }) => void
       ) => {
-        if (socket.data.superseded) {
+        if (socket.data.superseded || isSocketSessionRevoked(socket)) {
           return callback?.({ success: false, error: 'Veraltete Sitzung.' });
         }
         if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.LOBBY_UPDATE_PROFILE))) {
@@ -908,7 +938,7 @@ export function registerSocketHandlers(
         maybeCb?: (res: { success: boolean; lobby?: any; error?: string }) => void
       ) => {
         const { payload, callback } = unpackOptionalPayloadAndCallback(dataOrCb, maybeCb);
-        if (socket.data.superseded) {
+        if (socket.data.superseded || isSocketSessionRevoked(socket)) {
           return callback?.({ success: false, error: 'Veraltete Sitzung.' });
         }
         if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.LOBBY_START))) {
@@ -968,7 +998,7 @@ export function registerSocketHandlers(
           lobby?: any;
         }) => void
       ) => {
-        if (socket.data.superseded) {
+        if (socket.data.superseded || isSocketSessionRevoked(socket)) {
           return callback?.({ success: false, error: 'Sitzung wurde durch neueres Fenster abgelöst.' });
         }
         if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.GAME_MOVE))) {
@@ -1020,7 +1050,7 @@ export function registerSocketHandlers(
     // 6b. Live-Drawing für Zeichnen & Raten
     socket.on(SOCKET_EVENTS.DRAW_STROKES, async (data: unknown) => {
       try {
-        if (socket.data.superseded) return;
+        if (socket.data.superseded || isSocketSessionRevoked(socket)) return;
         if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.DRAW_STROKES))) return;
         if (!isPayloadWithinLimit(data, EVENT_MAX_PAYLOAD_BYTES[SOCKET_EVENTS.DRAW_STROKES])) return;
 
@@ -1056,7 +1086,7 @@ export function registerSocketHandlers(
 
     socket.on(SOCKET_EVENTS.DRAW_CLEAR, async () => {
       try {
-        if (socket.data.superseded) return;
+        if (socket.data.superseded || isSocketSessionRevoked(socket)) return;
         if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.DRAW_CLEAR))) return;
 
         const lobby = manager.getLobbyBySocket(socket.id);
@@ -1082,7 +1112,7 @@ export function registerSocketHandlers(
 
     socket.on(SOCKET_EVENTS.DRAW_UNDO, async () => {
       try {
-        if (socket.data.superseded) return;
+        if (socket.data.superseded || isSocketSessionRevoked(socket)) return;
         if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.DRAW_UNDO))) return;
 
         const lobby = manager.getLobbyBySocket(socket.id);
@@ -1130,7 +1160,7 @@ export function registerSocketHandlers(
     ) => {
       socket.on(inputEvent, async (data: unknown) => {
         try {
-          if (socket.data.superseded) return;
+          if (socket.data.superseded || isSocketSessionRevoked(socket)) return;
           if (!(await consumeRateLimit(socket.id, inputEvent))) return;
           if (!isPayloadWithinLimit(data, EVENT_MAX_PAYLOAD_BYTES[inputEvent])) return;
 
@@ -1155,7 +1185,7 @@ export function registerSocketHandlers(
 
       socket.on(stateEvent, async (data: unknown) => {
         try {
-          if (socket.data.superseded) return;
+          if (socket.data.superseded || isSocketSessionRevoked(socket)) return;
           if (!(await consumeRateLimit(socket.id, stateEvent))) return;
           if (!isPayloadWithinLimit(data, EVENT_MAX_PAYLOAD_BYTES[stateEvent])) return;
 
@@ -1199,7 +1229,7 @@ export function registerSocketHandlers(
         maybeCb?: (res: { success: boolean; lobby?: any; error?: string }) => void
       ) => {
         const { payload, callback } = unpackOptionalPayloadAndCallback(dataOrCb, maybeCb);
-        if (socket.data.superseded) {
+        if (socket.data.superseded || isSocketSessionRevoked(socket)) {
           return callback?.({ success: false, error: 'Veraltete Sitzung.' });
         }
         if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.GAME_REMATCH))) {
@@ -1301,7 +1331,7 @@ export function registerSocketHandlers(
           error?: string;
         }) => void
       ) => {
-        if (socket.data.superseded) {
+        if (socket.data.superseded || isSocketSessionRevoked(socket)) {
           return callback?.({ success: false, error: 'Sitzung wurde abgelöst.' });
         }
         if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.LOBBY_RECONNECT))) {
