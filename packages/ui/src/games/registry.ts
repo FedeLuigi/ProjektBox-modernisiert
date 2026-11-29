@@ -57,12 +57,12 @@ export function getGameStageBgClass(gameId: string): string {
     case 'roulette':
       return 'bg-[radial-gradient(circle_at_center,#0D4A2E_0%,#062B1A_60%,#03150C_100%)]';
     case 'texas-holdem':
-      return 'bg-[radial-gradient(circle_at_center,#2B131F_0%,#170A12_58%,#0A0408_100%)]';
+      return 'bg-[#1b0704]';
     case 'gold-miner':
       return 'bg-[#7D563B]';
     case 'zombie-survival':
       return 'bg-[#070B12]';
     default:
-      return 'bg-[#1B2B40]';
+      return 'bg-[#0B1120]';
   }
 }

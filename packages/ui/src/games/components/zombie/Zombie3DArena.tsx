@@ -278,7 +278,21 @@ export function Zombie3DArena({
   });
   const [bannerText, setBannerText] = useState<string | null>(null);
   const [assetsReady, setAssetsReady] = useState(false);
+  const [contextLost, setContextLost] = useState(false);
   const bannerTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!showLocalCharMenu) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setShowLocalCharMenu(false);
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [showLocalCharMenu]);
 
   const showBanner = (text: string) => {
     setBannerText(text);
@@ -311,7 +325,7 @@ export function Zombie3DArena({
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.innerHTML = '';
@@ -411,6 +425,10 @@ export function Zombie3DArena({
 
     let loadedAssets: ZombieAssetPack | null = null;
     let isDisposed = false;
+    let isContextLost = false;
+    let assetsLoaded = false;
+    let rafId = 0;
+    let lastTime = performance.now();
 
     // ─── PLAYERS ───
     const playerEntities = new Map<string, PlayerEntity>();
@@ -689,8 +707,11 @@ export function Zombie3DArena({
       nextPowerupAt = startNow + 7500;
       wavePauseUntil = startNow + 900;
       startWave(1, startNow);
+      assetsLoaded = true;
       setAssetsReady(true);
-      rafId = requestAnimationFrame(tick);
+      if (!isContextLost && !rafId) {
+        rafId = requestAnimationFrame(tick);
+      }
     });
 
     // Keyboard fallback for local desktop/TV testing
@@ -1215,6 +1236,10 @@ export function Zombie3DArena({
             pRoll < 0.35 ? 'medkit' : pRoll < 0.65 ? 'xp' : pRoll < 0.85 ? 'maxhp' : 'overdrive';
           spawnPickup(z.x, z.z, pKind, now);
         }
+        if (z.mixer) {
+          z.mixer.stopAllAction();
+          z.mixer.uncacheRoot(z.mixer.getRoot());
+        }
         dyingZombies.push({
           mesh: z.mesh,
           startedAt: now,
@@ -1226,11 +1251,13 @@ export function Zombie3DArena({
     };
 
     // ─── MAIN 60FPS GAME LOOP ───
-    let lastTime = performance.now();
     let lastHudSyncAt = 0;
-    let rafId = 0;
 
     const tick = (now: number) => {
+      if (isDisposed || isContextLost) {
+        rafId = 0;
+        return;
+      }
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
 
@@ -2172,8 +2199,34 @@ export function Zombie3DArena({
       }
 
       composer.render();
-      rafId = requestAnimationFrame(tick);
+      if (!isDisposed && !isContextLost) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        rafId = 0;
+      }
     };
+
+    const canvasEl = renderer.domElement;
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      isContextLost = true;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      setContextLost(true);
+    };
+    const onContextRestored = () => {
+      if (isDisposed) return;
+      isContextLost = false;
+      setContextLost(false);
+      lastTime = performance.now();
+      if (assetsLoaded && !rafId) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    canvasEl.addEventListener('webglcontextlost', onContextLost);
+    canvasEl.addEventListener('webglcontextrestored', onContextRestored);
 
     const onResize = () => {
       if (!container) return;
@@ -2191,8 +2244,13 @@ export function Zombie3DArena({
 
     return () => {
       isDisposed = true;
-      cancelAnimationFrame(rafId);
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
       unsubInput();
+      canvasEl.removeEventListener('webglcontextlost', onContextLost);
+      canvasEl.removeEventListener('webglcontextrestored', onContextRestored);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('resize', onResize);
@@ -2200,7 +2258,17 @@ export function Zombie3DArena({
       if (bannerTimerRef.current) window.clearTimeout(bannerTimerRef.current);
       loadedTextures.forEach((tex) => tex.dispose());
       for (const p of playerEntities.values()) {
+        if (p.mixer) {
+          p.mixer.stopAllAction();
+          p.mixer.uncacheRoot(p.mixer.getRoot());
+        }
         p.plateTex.dispose();
+      }
+      for (const z of zombies) {
+        if (z.mixer) {
+          z.mixer.stopAllAction();
+          z.mixer.uncacheRoot(z.mixer.getRoot());
+        }
       }
       scene.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
@@ -2275,6 +2343,22 @@ export function Zombie3DArena({
         </div>
       )}
 
+      {contextLost && (
+        <div
+          role="status"
+          aria-live="assertive"
+          className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-3 bg-[#0B1120]/92 px-6 text-center backdrop-blur-md"
+        >
+          <AlertTriangle className="h-10 w-10 text-[#F59E0B]" />
+          <span className="font-mono text-sm font-bold tracking-[0.2em] text-[#F8FAFC] uppercase">
+            WEBGL-KONTEXT UNTERBROCHEN
+          </span>
+          <span className="max-w-md font-mono text-xs text-[#CBD5E1]">
+            3D-Grafikspeicher wird automatisch wiederhergestellt. Die Arena pausiert, bis die Grafik wieder bereit ist.
+          </span>
+        </div>
+      )}
+
       {/* Subtle atmospheric vignette */}
       <div
         aria-hidden="true"
@@ -2282,13 +2366,17 @@ export function Zombie3DArena({
       />
 
       {/* Tactical Top Mission HUD */}
-      <div className="pointer-events-none absolute top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-stretch gap-2">
-          <div className="flex items-center gap-2.5 border-l-2 border-[#EF4444] bg-[#070B12]/80 px-3.5 py-1.5 backdrop-blur-md">
+      <div
+        className={`pointer-events-none absolute top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-2 sm:gap-3 ${
+          localPlayerId ? 'max-sm:pr-28' : ''
+        }`}
+      >
+        <div className="flex items-stretch gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-2 border-l-2 border-[#EF4444] bg-[#070B12]/80 px-2.5 sm:px-3.5 py-1.5 backdrop-blur-md">
             <Biohazard className="h-4 w-4 text-[#EF4444]" />
             <div className="flex flex-col leading-none">
-              <span className="font-mono text-[9px] tracking-[0.22em] text-[#94A3B8] uppercase">
-                SEKTOR-WELLE
+              <span className="font-mono text-[9px] tracking-[0.16em] sm:tracking-[0.22em] text-[#94A3B8] uppercase">
+                WELLE
               </span>
               <span className="font-mono text-sm sm:text-base font-bold tracking-widest text-white">
                 {String(hudOverlay.wave).padStart(2, '0')}
@@ -2296,10 +2384,10 @@ export function Zombie3DArena({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 border-l-2 border-[#F59E0B] bg-[#070B12]/80 px-3.5 py-1.5 backdrop-blur-md">
+          <div className="flex items-center gap-2 border-l-2 border-[#F59E0B] bg-[#070B12]/80 px-2.5 sm:px-3.5 py-1.5 backdrop-blur-md">
             <Skull className="h-4 w-4 text-[#F59E0B]" />
             <div className="flex flex-col leading-none">
-              <span className="font-mono text-[9px] tracking-[0.22em] text-[#94A3B8] uppercase">
+              <span className="font-mono text-[9px] tracking-[0.16em] sm:tracking-[0.22em] text-[#94A3B8] uppercase">
                 INFIZIERTE
               </span>
               <span className="font-mono text-sm sm:text-base font-bold tracking-widest text-[#FDE68A]">
@@ -2312,7 +2400,7 @@ export function Zombie3DArena({
 
       {/* Tactical Radio / Alert Banner */}
       {bannerText && (
-        <div className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 z-30">
+        <div className="pointer-events-none absolute top-40 sm:top-16 left-1/2 -translate-x-1/2 z-30">
           <div className="flex items-center gap-2.5 border-y border-[#F59E0B]/70 bg-[#070B12]/88 px-5 py-2 shadow-2xl backdrop-blur-md">
             <AlertTriangle className="h-4 w-4 text-[#F59E0B] shrink-0" />
             <span className="font-mono text-xs sm:text-sm font-bold tracking-[0.2em] text-[#F8FAFC] uppercase whitespace-nowrap">
@@ -2325,7 +2413,7 @@ export function Zombie3DArena({
       {/* Tactical Squad Status Strip (nur im Solo-Modus ohne TV) */}
       {localPlayerId && (
       <div
-        className="pointer-events-none absolute bottom-3 left-3 right-3 z-20 flex flex-wrap items-end justify-center gap-2.5 px-32 sm:px-40"
+        className="pointer-events-none absolute max-sm:top-[4.25rem] max-sm:bottom-auto sm:bottom-3 left-3 right-3 z-20 grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:items-end sm:justify-center sm:gap-2.5 sm:px-40"
       >
         {players
           .filter((p) => !p.isTvScreen)
@@ -2346,7 +2434,7 @@ export function Zombie3DArena({
             return (
               <div
                 key={p.id}
-                className={`flex min-w-[160px] max-w-[225px] flex-1 flex-col gap-1.5 border bg-[#070B12]/84 px-3 py-2 backdrop-blur-md transition-all ${
+                className={`flex min-w-0 sm:min-w-[160px] sm:max-w-[225px] flex-1 flex-col gap-1 sm:gap-1.5 border bg-[#070B12]/84 px-2 py-1.5 sm:px-3 sm:py-2 backdrop-blur-md transition-all ${
                   isDown ? 'border-[#EF4444]/45 opacity-60' : 'border-white/12'
                 }`}
                 style={{ borderLeftWidth: '3px', borderLeftColor: isDown ? '#EF4444' : color }}
@@ -2474,7 +2562,7 @@ export function Zombie3DArena({
             </div>
           </div>
 
-          <div className="absolute bottom-[calc(8.5rem+env(safe-area-inset-bottom,0px))] right-[max(0.75rem,env(safe-area-inset-right,0px))] z-30 flex flex-wrap items-center justify-end gap-1.5">
+          <div className="absolute bottom-[calc(8.5rem+env(safe-area-inset-bottom,0px))] left-[max(0.75rem,env(safe-area-inset-left,0px))] right-[max(0.75rem,env(safe-area-inset-right,0px))] z-30 flex flex-wrap items-center justify-end gap-2 pointer-events-none">
             <button
               type="button"
               onClick={() => {
@@ -2483,7 +2571,7 @@ export function Zombie3DArena({
                 updateLocalInput({ firing: next }, next);
               }}
               aria-pressed={localAutoFire}
-              className={`border px-2.5 py-1.5 font-mono text-[10px] font-bold tracking-wider backdrop-blur-sm active:scale-95 cursor-pointer ${
+              className={`pointer-events-auto inline-flex min-h-[44px] items-center justify-center border px-3 font-mono text-xs font-bold tracking-wider backdrop-blur-sm active:scale-95 cursor-pointer ${
                 localAutoFire
                   ? 'border-[#34D399] bg-[#065F46]/85 text-[#A7F3D0]'
                   : 'border-white/25 bg-[#070B12]/80 text-[#CBD5E1]'
@@ -2494,11 +2582,11 @@ export function Zombie3DArena({
             <button
               type="button"
               onClick={() => setShowLocalCharMenu(true)}
-              className="relative border border-[#FBBF24]/65 bg-[#070B12]/85 px-2.5 py-1.5 font-mono text-[10px] font-bold tracking-wider text-[#FDE68A] backdrop-blur-sm active:scale-95 cursor-pointer"
+              className="pointer-events-auto relative inline-flex min-h-[44px] items-center justify-center border border-[#FBBF24]/65 bg-[#070B12]/85 px-3 font-mono text-xs font-bold tracking-wider text-[#FDE68A] backdrop-blur-sm active:scale-95 cursor-pointer"
             >
               CHARAKTER
               {localSkillPts > 0 && (
-                <span className="ml-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#EF4444] px-1 text-[9px] text-white">
+                <span className="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#EF4444] px-1 text-[10px] text-white">
                   {localSkillPts}
                 </span>
               )}
@@ -2506,14 +2594,14 @@ export function Zombie3DArena({
             <button
               type="button"
               onClick={() => updateLocalInput({ reload: true })}
-              className="border border-[#F59E0B]/60 bg-[#070B12]/80 px-2.5 py-1.5 font-mono text-[10px] font-bold tracking-wider text-[#FDE68A] backdrop-blur-sm active:scale-95 cursor-pointer"
+              className="pointer-events-auto inline-flex min-h-[44px] items-center justify-center border border-[#F59E0B]/60 bg-[#070B12]/80 px-3 font-mono text-xs font-bold tracking-wider text-[#FDE68A] backdrop-blur-sm active:scale-95 cursor-pointer"
             >
               LADEN
             </button>
             <button
               type="button"
               onClick={() => updateLocalInput({ dash: true })}
-              className="border border-[#38BDF8]/60 bg-[#070B12]/80 px-2.5 py-1.5 font-mono text-[10px] font-bold tracking-wider text-[#7DD3FC] backdrop-blur-sm active:scale-95 cursor-pointer"
+              className="pointer-events-auto inline-flex min-h-[44px] items-center justify-center border border-[#38BDF8]/60 bg-[#070B12]/80 px-3 font-mono text-xs font-bold tracking-wider text-[#7DD3FC] backdrop-blur-sm active:scale-95 cursor-pointer"
             >
               DASH
             </button>
@@ -2525,75 +2613,90 @@ export function Zombie3DArena({
               aria-modal="true"
               aria-label="Charakter & Waffen"
               onClick={() => setShowLocalCharMenu(false)}
-              className="fixed inset-0 z-50 flex items-center justify-center bg-[#030712]/82 p-4 backdrop-blur-md"
+              className="fixed inset-0 z-50 flex flex-col overflow-y-auto overscroll-contain bg-[#0B1120]/92 pt-[calc(14px+env(safe-area-inset-top,0px))] pb-[calc(20px+env(safe-area-inset-bottom,0px))] pl-[max(16px,env(safe-area-inset-left,0px))] pr-[max(16px,env(safe-area-inset-right,0px))] sm:pt-[calc(28px+env(safe-area-inset-top,0px))] sm:pb-[calc(28px+env(safe-area-inset-bottom,0px))] text-white backdrop-blur-xl"
             >
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-lg max-h-[85vh] overflow-y-auto border border-white/15 bg-[#0B1220] p-4 text-white shadow-2xl"
+                className="mx-auto w-full max-w-2xl flex flex-col gap-5 py-2"
               >
-                <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-2">
-                  <span className="font-mono text-xs font-bold tracking-[0.18em] text-[#FDE68A] uppercase">
-                    CHARAKTER & WAFFEN (PUNKTE: {localSkillPts})
-                  </span>
+                <div className="flex items-center justify-between gap-3 border-b border-white/12 pb-3">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="font-mono text-sm font-bold tracking-[0.18em] text-[#FDE68A] uppercase">
+                      CHARAKTER & WAFFEN
+                    </span>
+                    <span className="font-mono text-xs text-[#94A3B8] uppercase">
+                      RANG {String(localLevel).padStart(2, '0')} • SKILL-PUNKTE: {localSkillPts}
+                    </span>
+                  </div>
                   <button
                     type="button"
                     onClick={() => setShowLocalCharMenu(false)}
-                    className="border border-white/20 px-2.5 py-1 font-mono text-[10px] text-white/80 hover:text-white cursor-pointer"
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] px-4 font-mono text-xs font-bold tracking-wider text-white/90 uppercase hover:bg-white/12 hover:text-white active:scale-95 cursor-pointer"
                   >
                     SCHLIESSEN
                   </button>
                 </div>
 
-                <div className="mb-3 grid grid-cols-2 gap-2">
-                  {LOCAL_ZOMBIE_SKILLS.map((sk) => {
-                    const rank = localSkills[sk.id] || 0;
-                    const maxed = rank >= sk.maxRank;
-                    const canBuy = localSkillPts > 0 && !maxed;
-                    return (
-                      <button
-                        key={sk.id}
-                        type="button"
-                        disabled={!canBuy}
-                        onClick={() => updateLocalInput({ upgradeSkill: sk.id })}
-                        className="flex flex-col items-start border border-white/15 bg-white/[0.04] p-2.5 text-left disabled:opacity-50 hover:border-[#FBBF24]/70 cursor-pointer"
-                      >
-                        <div className="flex w-full items-center justify-between font-mono text-xs font-bold">
-                          <span>{sk.label}</span>
-                          <span className="text-[#FDE68A]">
-                            {rank}/{sk.maxRank}
-                          </span>
-                        </div>
-                        <span className="mt-0.5 text-[11px] text-[#94A3B8]">{sk.description}</span>
-                      </button>
-                    );
-                  })}
+                <div className="flex flex-col gap-2">
+                  <span className="font-mono text-xs font-bold tracking-[0.18em] text-[#94A3B8] uppercase">
+                    OPERATOR-SKILLS
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {LOCAL_ZOMBIE_SKILLS.map((sk) => {
+                      const rank = localSkills[sk.id] || 0;
+                      const maxed = rank >= sk.maxRank;
+                      const canBuy = localSkillPts > 0 && !maxed;
+                      return (
+                        <button
+                          key={sk.id}
+                          type="button"
+                          disabled={!canBuy}
+                          onClick={() => updateLocalInput({ upgradeSkill: sk.id })}
+                          className="flex min-h-[44px] flex-col items-start justify-center rounded-xl border border-white/12 bg-white/[0.04] px-3.5 py-2.5 text-left transition-colors disabled:opacity-45 hover:border-[#FBBF24]/70 cursor-pointer disabled:cursor-not-allowed"
+                        >
+                          <div className="flex w-full items-center justify-between font-mono text-xs font-bold">
+                            <span>{sk.label}</span>
+                            <span className="text-[#FDE68A]">
+                              {rank}/{sk.maxRank}
+                            </span>
+                          </div>
+                          <span className="mt-0.5 text-xs text-[#94A3B8]">{sk.description}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {ZOMBIE_WEAPONS.map((w) => {
-                    const unlocked = localLevel >= w.unlockLevel;
-                    const active = localWeaponId === w.id;
-                    return (
-                      <button
-                        key={w.id}
-                        type="button"
-                        disabled={!unlocked}
-                        onClick={() => updateLocalInput({ selectWeaponId: w.id })}
-                        className={`flex flex-col items-start border p-2 text-left disabled:opacity-40 cursor-pointer ${
-                          active
-                            ? 'border-[#34D399] bg-[#065F46]/40'
-                            : 'border-white/15 bg-white/[0.03] hover:border-white/40'
-                        }`}
-                      >
-                        <span className="font-mono text-[11px] font-bold" style={{ color: w.color }}>
-                          {w.shortName}
-                        </span>
-                        <span className="text-[10px] text-[#94A3B8]">
-                          {unlocked ? (active ? 'AUSGERÜSTET' : 'AUSRÜSTEN') : `AB LVL ${w.unlockLevel}`}
-                        </span>
-                      </button>
-                    );
-                  })}
+                <div className="flex flex-col gap-2 border-t border-white/12 pt-4">
+                  <span className="font-mono text-xs font-bold tracking-[0.18em] text-[#94A3B8] uppercase">
+                    WAFFEN-ARSENAL
+                  </span>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {ZOMBIE_WEAPONS.map((w) => {
+                      const unlocked = localLevel >= w.unlockLevel;
+                      const active = localWeaponId === w.id;
+                      return (
+                        <button
+                          key={w.id}
+                          type="button"
+                          disabled={!unlocked}
+                          onClick={() => updateLocalInput({ selectWeaponId: w.id })}
+                          className={`flex min-h-[44px] flex-col items-start justify-center rounded-xl border px-3 py-2.5 text-left transition-colors disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed ${
+                            active
+                              ? 'border-[#34D399]/75 bg-[#065F46]/35'
+                              : 'border-white/12 bg-white/[0.03] hover:border-white/35'
+                          }`}
+                        >
+                          <span className="font-mono text-xs font-bold" style={{ color: w.color }}>
+                            {w.shortName}
+                          </span>
+                          <span className="text-[11px] text-[#94A3B8]">
+                            {unlocked ? (active ? 'AUSGERÜSTET' : 'AUSRÜSTEN') : `AB LVL ${w.unlockLevel}`}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
             </div>
@@ -2603,9 +2706,9 @@ export function Zombie3DArena({
       })()}
 
       {hudOverlay.players.length > 0 && hudOverlay.players.every((p) => !p.alive) && (
-        <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 z-30 flex items-center justify-center">
-          <div className="flex items-center gap-2 rounded-2xl border border-[#EF4444]/60 bg-[#0F172A]/90 px-5 py-3 font-arcade text-sm text-[#FDA4AF] uppercase backdrop-blur-md">
-            <ShieldAlert className="h-5 w-5" />
+        <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 z-30 flex items-center justify-center px-4">
+          <div className="flex items-center gap-2.5 border-y border-[#EF4444]/65 bg-[#0B1120]/92 px-6 py-3.5 font-arcade text-xs sm:text-sm tracking-[0.14em] text-[#FDA4AF] uppercase shadow-2xl backdrop-blur-md">
+            <ShieldAlert className="h-5 w-5 shrink-0 text-[#EF4444]" />
             <span>ALLE SPIELER WURDEN ÜBERRANNT...</span>
           </div>
         </div>

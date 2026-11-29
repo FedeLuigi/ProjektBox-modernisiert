@@ -1,0 +1,258 @@
+/* ─── POKER TEXAS HOLD'EM STUDIO CASINO STYLES (.poker-* strictly scoped) ─── */
+
+.poker-wood-stage {
+  background-color: #1b0704;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+.poker-felt-table {
+  position: relative;
+  background:
+    radial-gradient(ellipse at 50% 38%, rgba(20, 118, 84, 0.96) 0%, rgba(7, 74, 51, 0.98) 56%, rgba(3, 39, 27, 1) 100%);
+  box-shadow:
+    inset 0 0 48px rgba(0, 0, 0, 0.65),
+    inset 0 2px 0 rgba(167, 243, 208, 0.14),
+    0 0 0 2px rgba(212, 175, 55, 0.45),
+    0 20px 55px rgba(0, 0, 0, 0.78);
+}
+
+.poker-felt-table::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(255, 255, 255, 0.015) 0px,
+    rgba(255, 255, 255, 0.015) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+  opacity: 0.65;
+}
+
+.poker-felt-rail {
+  position: relative;
+  background: linear-gradient(160deg, #4b1d12 0%, #2a0e08 55%, #160603 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(253, 224, 71, 0.22),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.75),
+    0 24px 64px rgba(0, 0, 0, 0.8);
+}
+
+.poker-felt-inner-line {
+  position: absolute;
+  inset: 10px;
+  border-radius: inherit;
+  border: 1px solid rgba(253, 230, 138, 0.22);
+  pointer-events: none;
+}
+
+.poker-pot-glow {
+  box-shadow:
+    0 0 24px rgba(245, 158, 11, 0.28),
+    inset 0 1px 0 rgba(254, 240, 138, 0.25);
+}
+
+.poker-chip-glow {
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.65));
+}
+
+.poker-seat-active {
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.16) 0%, rgba(4, 47, 36, 0.42) 100%);
+  box-shadow:
+    0 0 24px rgba(52, 211, 153, 0.28),
+    inset 0 1px 0 rgba(110, 231, 183, 0.35);
+}
+
+.poker-seat-winner {
+  background: linear-gradient(180deg, rgba(245, 158, 11, 0.24) 0%, rgba(92, 45, 12, 0.48) 100%);
+  box-shadow:
+    0 0 28px rgba(253, 224, 71, 0.38),
+    inset 0 1px 0 rgba(254, 240, 138, 0.45);
+}
+
+.poker-card-surface {
+  background: linear-gradient(155deg, #ffffff 0%, #f9f6ef 62%, #eee7d8 100%);
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.poker-card-highlight {
+  border-color: #fde047;
+  box-shadow:
+    0 0 0 2px #fde047,
+    0 0 22px rgba(253, 224, 71, 0.85),
+    0 12px 24px rgba(0, 0, 0, 0.55);
+  transform: translateY(-4px);
+}
+
+@keyframes pokerCardPop {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.88);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.poker-card-enter {
+  animation: pokerCardPop 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes pokerShowdownSweep {
+  0% {
+    transform: translateX(-110%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+.poker-showdown-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.poker-showdown-sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(254, 240, 138, 0.14) 50%,
+    transparent 100%
+  );
+  animation: pokerShowdownSweep 2.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .poker-card-enter,
+  .poker-showdown-sheen::after {
+    animation: none !important;
+  }
+
+  .poker-card-surface {
+    transition: none !important;
+  }
+}
+
+/* ─── Cross-browser Accessible Raise Range Slider (scoped to .poker-raise-slider) ─── */
+.poker-raise-slider {
+  --slider-track-size: 0.625rem;
+  --slider-thumb-size: 1.75rem;
+  --slider-track-radius: 999px;
+  --slider-thumb-radius: 50%;
+  --slider-track-color: rgba(255, 255, 255, 0.18);
+  --slider-fill-color: #f59e0b;
+  --slider-thumb-color: #fef08a;
+  --slider-direction: to right;
+  --attr-min: 0;
+  --attr-max: 100;
+  --control-value: 0;
+  --slider-progress: calc(
+    progress(var(--control-value), var(--attr-min), var(--attr-max)) * 100%
+  );
+
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: 100%;
+  block-size: 2.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+@supports not (opacity: progress(1, 0, 100)) {
+  .poker-raise-slider {
+    --slider-progress: clamp(
+      0%,
+      calc(
+        (var(--control-value) - var(--attr-min)) /
+          max(1, (var(--attr-max) - var(--attr-min))) * 100%
+      ),
+      100%
+    );
+  }
+}
+
+.poker-raise-slider:focus-visible {
+  outline: 2px solid #fde047;
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
+.poker-raise-slider::-webkit-slider-runnable-track {
+  block-size: var(--slider-track-size);
+  border: 1px solid rgba(253, 230, 138, 0.24);
+  border-radius: var(--slider-track-radius);
+  background: linear-gradient(
+    var(--slider-direction),
+    var(--slider-fill-color) var(--slider-progress),
+    var(--slider-track-color) var(--slider-progress)
+  );
+}
+
+.poker-raise-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  margin-block-start: calc(
+    (var(--slider-track-size) - var(--slider-thumb-size)) / 2 - 1px
+  );
+  border: 2px solid #78350f;
+  border-radius: var(--slider-thumb-radius);
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, var(--slider-thumb-color) 45%, #d97706 100%);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+}
+
+.poker-raise-slider::-moz-range-track {
+  block-size: var(--slider-track-size);
+  border: 1px solid rgba(253, 230, 138, 0.24);
+  border-radius: var(--slider-track-radius);
+  background: var(--slider-track-color);
+}
+
+.poker-raise-slider::-moz-range-progress {
+  block-size: var(--slider-track-size);
+  border-radius: var(--slider-track-radius);
+  background: var(--slider-fill-color);
+}
+
+.poker-raise-slider::-moz-range-thumb {
+  inline-size: var(--slider-thumb-size);
+  block-size: var(--slider-thumb-size);
+  border: 2px solid #78350f;
+  border-radius: var(--slider-thumb-radius);
+  background: radial-gradient(circle at 35% 35%, #ffffff 0%, var(--slider-thumb-color) 45%, #d97706 100%);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+}
+
+/* ─── Smartphone Landscape Layout Helper ─── */
+@media (orientation: landscape) and (max-height: 540px) {
+  .poker-ctrl-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(256px, 0.95fr);
+    gap: 0.65rem;
+    align-items: stretch;
+  }
+
+  .poker-ctrl-compact-felt {
+    padding-top: 0.45rem;
+    padding-bottom: 0.45rem;
+  }
+}

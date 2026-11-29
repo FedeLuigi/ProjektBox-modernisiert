@@ -104,6 +104,19 @@ export function ZombieController({ myPlayerId, myPlayer }: ZombieControllerProps
   const leftPadRef = useRef<HTMLDivElement | null>(null);
   const rightPadRef = useRef<HTMLDivElement | null>(null);
 
+  useEffect(() => {
+    if (!showCharMenu) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setShowCharMenu(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [showCharMenu]);
+
   // Receive live HUD updates from TV
   useEffect(() => {
     const unsub = socketService.onZombieState((payload: ZombieHudStatePayload) => {
@@ -289,7 +302,7 @@ export function ZombieController({ myPlayerId, myPlayer }: ZombieControllerProps
       )}
 
       {/* Compact Top Industrial HUD Row */}
-      <div className="relative z-10 flex shrink-0 items-center justify-between gap-2 pr-20">
+      <div className="relative z-10 flex shrink-0 items-center justify-between gap-2 pr-24">
         {/* Left: Weathered Wood / Parchment Military Tag */}
         <div
           className="clip-tag-chamfer relative -rotate-2 shrink-0 border-2 border-[#5C442B] px-2.5 py-1 text-[#1C1917] shadow-[0_4px_12px_rgba(0,0,0,0.8)]"
@@ -433,7 +446,7 @@ export function ZombieController({ myPlayerId, myPlayer }: ZombieControllerProps
           <button
             type="button"
             onClick={() => setShowCharMenu(true)}
-            className={`clip-tag-chamfer relative inline-flex items-center gap-1.5 border-2 px-3 py-0.5 text-[11px] font-bold tracking-wider uppercase shadow-md active:scale-95 ${
+            className={`clip-tag-chamfer relative inline-flex min-h-[44px] items-center gap-1.5 border-2 px-3 py-1.5 text-[11px] font-bold tracking-wider uppercase shadow-md active:scale-95 cursor-pointer ${
               skillPoints > 0
                 ? 'border-[#D97706] bg-gradient-to-b from-[#92400E] to-[#451A03] text-[#FDE68A]'
                 : 'border-[#64748B] bg-gradient-to-b from-[#3F3F46] to-[#18181B] text-[#E2E8F0]'
@@ -454,22 +467,25 @@ export function ZombieController({ myPlayerId, myPlayer }: ZombieControllerProps
       <AnimatePresence>
       {showCharMenu && (
         <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Charakter & Waffen"
           initial={{ opacity: 0, y: 18, scale: 0.98 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: 14, scale: 0.98 }}
           transition={{ type: 'spring', stiffness: 320, damping: 28 }}
-          className="absolute inset-0 z-50 flex flex-col gap-2.5 overflow-y-auto bg-[#101610] pl-[max(1.5rem,calc(env(safe-area-inset-left)+1rem))] pr-[max(1.5rem,calc(env(safe-area-inset-right)+1rem))] pt-[max(0.75rem,calc(env(safe-area-inset-top)+0.4rem))] pb-[max(2.75rem,calc(env(safe-area-inset-bottom)+2.25rem))] shadow-2xl"
+          className="absolute inset-0 z-50 flex flex-col gap-3 overflow-y-auto overscroll-contain bg-[#0B1120]/95 pl-[max(1.5rem,calc(env(safe-area-inset-left)+1rem))] pr-[max(1.5rem,calc(env(safe-area-inset-right)+1rem))] pt-[max(0.75rem,calc(env(safe-area-inset-top)+0.4rem))] pb-[max(2.75rem,calc(env(safe-area-inset-bottom)+2.25rem))] shadow-2xl backdrop-blur-xl"
           style={{
-            backgroundImage: `linear-gradient(180deg, rgba(16,24,16,0.78) 0%, rgba(8,12,8,0.92) 100%), url(${ZOMBIE_UI_TEXTURES.rust}), url(${ZOMBIE_UI_TEXTURES.oliveSteel})`,
+            backgroundImage: `linear-gradient(180deg, rgba(11,17,32,0.86) 0%, rgba(11,17,32,0.96) 100%), url(${ZOMBIE_UI_TEXTURES.rust}), url(${ZOMBIE_UI_TEXTURES.brushedSteel})`,
             backgroundSize: 'cover, 320px 320px, 260px 260px',
             backgroundBlendMode: 'normal, soft-light, normal',
             backgroundRepeat: 'no-repeat, repeat, repeat',
           }}
         >
-          <GrungeDetailsOverlay className="opacity-75" />
+          <GrungeDetailsOverlay className="opacity-55" />
 
           {/* Operator Dog-Tag Header */}
-          <div className="clip-armor-plate relative z-10 flex shrink-0 items-center justify-between gap-2 border-2 border-[#475547] bg-[#182018]/92 px-3.5 py-2 shadow-lg">
+          <div className="clip-armor-plate relative z-10 flex shrink-0 items-center justify-between gap-2 border-2 border-[#52525B] bg-[#0B1120]/95 px-3.5 py-2 shadow-lg">
             <RivetCorners />
             <div className="flex items-center gap-2.5 min-w-0 pl-1">
               <div className="relative flex items-center gap-2 rounded-sm border border-[#94A3B8]/60 bg-gradient-to-b from-[#94A3B8]/25 to-[#334155]/50 px-2.5 py-1 shadow-inner">
@@ -487,11 +503,11 @@ export function ZombieController({ myPlayerId, myPlayer }: ZombieControllerProps
             <button
               type="button"
               onClick={() => setShowCharMenu(false)}
-              className="clip-tag-chamfer relative inline-flex items-center gap-1 border-2 border-[#DC2626]/80 bg-gradient-to-b from-[#521212] to-[#280707] px-3 py-1.5 font-shooter-display text-xs text-[#FCA5A5] uppercase shadow-md active:scale-95"
+              className="clip-tag-chamfer relative inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 border-2 border-[#DC2626]/80 bg-gradient-to-b from-[#521212] to-[#280707] px-3.5 py-2 font-shooter-display text-xs text-[#FCA5A5] uppercase shadow-md active:scale-95 cursor-pointer"
               style={{ filter: 'url(#zombieDistress)' }}
             >
-              <X className="h-3.5 w-3.5 text-[#EF4444]" />
-              <span>ZURÜCK</span>
+              <X className="h-4 w-4 text-[#EF4444]" />
+              <span>SCHLIESSEN</span>
             </button>
           </div>
 
@@ -556,7 +572,7 @@ export function ZombieController({ myPlayerId, myPlayer }: ZombieControllerProps
                     type="button"
                     disabled={skillPoints <= 0}
                     onClick={() => sendUpgrade(sk.key)}
-                    className={`clip-armor-plate relative flex items-center justify-between gap-2 border-2 px-3 py-2 text-left shadow-lg transition-all ${
+                    className={`clip-armor-plate relative flex min-h-[44px] items-center justify-between gap-2 border-2 px-3 py-2 text-left shadow-lg transition-all cursor-pointer disabled:cursor-not-allowed ${
                       skillPoints > 0
                         ? 'border-[#D97706] active:scale-95'
                         : 'border-[#52525B] opacity-90'
@@ -639,7 +655,7 @@ export function ZombieController({ myPlayerId, myPlayer }: ZombieControllerProps
                     type="button"
                     disabled={!unlocked}
                     onClick={() => sendSelectWeapon(w.id)}
-                    className={`clip-armor-plate relative flex flex-col justify-between gap-1 overflow-hidden border-2 px-3 py-2 text-left shadow-lg transition-all ${
+                    className={`clip-armor-plate relative flex min-h-[44px] flex-col justify-between gap-1 overflow-hidden border-2 px-3 py-2 text-left shadow-lg transition-all cursor-pointer disabled:cursor-not-allowed ${
                       equipped
                         ? 'border-[#D97706] bg-[#141A21]/95 ring-1 ring-[#F59E0B]/40'
                         : unlocked
@@ -746,14 +762,14 @@ export function ZombieController({ myPlayerId, myPlayer }: ZombieControllerProps
           </span>
         </div>
       ) : (
-        <div className="relative z-10 flex flex-1 min-h-0 items-center justify-between gap-4 px-2 py-0.5">
+        <div className="relative z-10 flex flex-1 min-h-0 flex-wrap content-center items-center justify-between gap-x-2 gap-y-4 sm:flex-nowrap sm:gap-4 px-1 sm:px-2 py-0.5">
           {/* Larger Glowing Center Biohazard Emblem */}
-          <div className="pointer-events-none absolute inset-x-0 -top-1 flex justify-center">
-            <BiohazardEmblem className="h-20 w-20 sm:h-24 sm:w-24" />
+          <div className="pointer-events-none absolute inset-x-0 top-2 sm:-top-1 flex justify-center">
+            <BiohazardEmblem className="h-16 w-16 sm:h-20 sm:w-20 lg:h-24 lg:w-24" />
           </div>
 
           {/* Left Stick: Bolted Cross-Ribbed Industrial Steel Gimbal */}
-          <div className="flex flex-col items-center gap-1">
+          <div className="order-2 sm:order-1 flex flex-col items-center gap-1">
             <div
               ref={leftPadRef}
               onPointerDown={(e) => {
@@ -773,13 +789,13 @@ export function ZombieController({ myPlayerId, myPlayer }: ZombieControllerProps
               onPointerCancel={() => {
                 setLeftStick({ active: false, pointerId: null, x: 0, y: 0 });
               }}
-              className="relative flex h-32 w-32 sm:h-36 sm:w-36 items-center justify-center rounded-full border-[6px] border-[#52525B] bg-gradient-to-b from-[#18181B] to-[#09090B] shadow-[0_10px_24px_rgba(0,0,0,0.9),inset_0_5px_16px_rgba(0,0,0,0.95)] touch-none"
+              className="relative flex h-32 w-32 sm:h-32 sm:w-32 md:h-36 md:w-36 items-center justify-center rounded-full border-[6px] border-[#52525B] bg-gradient-to-b from-[#18181B] to-[#09090B] shadow-[0_10px_24px_rgba(0,0,0,0.9),inset_0_5px_16px_rgba(0,0,0,0.95)] touch-none"
             >
               <div className="pointer-events-none absolute inset-2 rounded-full border-2 border-[#71717A]/40" />
               <div className="pointer-events-none absolute h-full w-4 bg-gradient-to-r from-[#3F3F46] via-[#71717A] to-[#27272A] opacity-55" />
               <div className="pointer-events-none absolute h-4 w-full bg-gradient-to-b from-[#3F3F46] via-[#71717A] to-[#27272A] opacity-55" />
               <div
-                className="relative flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full border-2 border-[#CBD5E1]/70 shadow-[0_5px_14px_rgba(0,0,0,0.95),inset_0_2px_4px_rgba(255,255,255,0.3)] transition-transform duration-75"
+                className="relative flex h-14 w-14 md:h-16 md:w-16 items-center justify-center rounded-full border-2 border-[#CBD5E1]/70 shadow-[0_5px_14px_rgba(0,0,0,0.95),inset_0_2px_4px_rgba(255,255,255,0.3)] transition-transform duration-75"
                 style={{
                   backgroundImage: `radial-gradient(circle at 35% 35%, #94A3B8 0%, #475569 55%, #1E293B 100%)`,
                   transform: `translate(${leftStick.x * 34}px, ${leftStick.y * 34}px)`,
@@ -794,55 +810,58 @@ export function ZombieController({ myPlayerId, myPlayer }: ZombieControllerProps
           </div>
 
           {/* Center Riveted Rusty Steel Action Plate (LADEN / DASH / AUTO) */}
-          <div
-            className="clip-armor-plate relative mt-10 flex flex-col items-center gap-1.5 border-2 border-[#52525B] p-2.5 shadow-[0_8px_20px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.18)]"
-            style={{
-              backgroundImage: `linear-gradient(180deg, rgba(39,39,42,0.84) 0%, rgba(20,20,24,0.95) 100%), url(${ZOMBIE_UI_TEXTURES.rustyPlate}), url(${ZOMBIE_UI_TEXTURES.brushedSteel})`,
-              backgroundSize: 'cover, 160px 160px, 140px 140px',
-              backgroundBlendMode: 'normal, overlay, normal',
-            }}
-          >
-            <RivetCorners />
-            <button
-              type="button"
-              onClick={() => {
-                reloadQueuedRef.current = true;
-                triggerHapticFeedback(20);
+          <div className="order-1 sm:order-2 flex w-full sm:w-auto justify-center sm:mt-6">
+            <div
+              className="clip-armor-plate relative flex flex-row sm:flex-col items-center justify-center gap-2 sm:gap-1.5 border-2 border-[#52525B] p-2 sm:p-2.5 shadow-[0_8px_20px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.18)]"
+              style={{
+                backgroundImage: `linear-gradient(180deg, rgba(39,39,42,0.84) 0%, rgba(20,20,24,0.95) 100%), url(${ZOMBIE_UI_TEXTURES.rustyPlate}), url(${ZOMBIE_UI_TEXTURES.brushedSteel})`,
+                backgroundSize: 'cover, 160px 160px, 140px 140px',
+                backgroundBlendMode: 'normal, overlay, normal',
               }}
-              className="flex h-9 w-24 items-center justify-center gap-1 rounded-sm border-2 border-[#B45309] bg-gradient-to-b from-[#92400E] to-[#451A03] text-xs font-bold tracking-wider text-[#FDE68A] uppercase shadow-md active:scale-95"
             >
-              <GiCycle className="h-3.5 w-3.5" />
-              <span>LADEN</span>
-            </button>
+              <RivetCorners />
+              <button
+                type="button"
+                onClick={() => {
+                  reloadQueuedRef.current = true;
+                  triggerHapticFeedback(20);
+                }}
+                className="flex min-w-[88px] min-h-[44px] items-center justify-center gap-1.5 rounded-sm border-2 border-[#B45309] bg-gradient-to-b from-[#92400E] to-[#451A03] px-2.5 text-xs font-bold tracking-wider text-[#FDE68A] uppercase shadow-md active:scale-95 cursor-pointer"
+              >
+                <GiCycle className="h-3.5 w-3.5 shrink-0" />
+                <span>LADEN</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                dashQueuedRef.current = true;
-                triggerHapticFeedback(25);
-              }}
-              className="flex h-9 w-24 items-center justify-center gap-1 rounded-sm border-2 border-[#64748B] bg-gradient-to-b from-[#52525B] to-[#27272A] text-xs font-bold tracking-wider text-[#F8FAFC] uppercase shadow-md active:scale-95"
-            >
-              <GiSprint className="h-3.5 w-3.5 text-[#38BDF8]" />
-              <span>DASH</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  dashQueuedRef.current = true;
+                  triggerHapticFeedback(25);
+                }}
+                className="flex min-w-[88px] min-h-[44px] items-center justify-center gap-1.5 rounded-sm border-2 border-[#64748B] bg-gradient-to-b from-[#52525B] to-[#27272A] px-2.5 text-xs font-bold tracking-wider text-[#F8FAFC] uppercase shadow-md active:scale-95 cursor-pointer"
+              >
+                <GiSprint className="h-3.5 w-3.5 shrink-0 text-[#38BDF8]" />
+                <span>DASH</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setAutoFire((v) => !v)}
-              className={`flex h-8 w-24 items-center justify-center gap-1 rounded-sm border-2 text-[11px] font-bold tracking-wider uppercase shadow-md transition-all ${
-                autoFire
-                  ? 'border-[#22C55E] bg-gradient-to-b from-[#166534] to-[#052E16] text-[#86EFAC]'
-                  : 'border-[#3F3F46] bg-gradient-to-b from-[#27272A] to-[#09090B] text-[#94A3B8]'
-              }`}
-            >
-              <GiCrosshair className="h-3.5 w-3.5" />
-              <span>AUTO</span>
-            </button>
+              <button
+                type="button"
+                aria-pressed={autoFire}
+                onClick={() => setAutoFire((v) => !v)}
+                className={`flex min-w-[88px] min-h-[44px] items-center justify-center gap-1.5 rounded-sm border-2 px-2.5 text-xs font-bold tracking-wider uppercase shadow-md transition-all active:scale-95 cursor-pointer ${
+                  autoFire
+                    ? 'border-[#22C55E] bg-gradient-to-b from-[#166534] to-[#052E16] text-[#86EFAC]'
+                    : 'border-[#3F3F46] bg-gradient-to-b from-[#27272A] to-[#09090B] text-[#94A3B8]'
+                }`}
+              >
+                <GiCrosshair className="h-3.5 w-3.5 shrink-0" />
+                <span>AUTO</span>
+              </button>
+            </div>
           </div>
 
           {/* Right Stick: Heavy Riveted Steel Red Crosshair Gimbal */}
-          <div className="flex flex-col items-center gap-1">
+          <div className="order-3 flex flex-col items-center gap-1">
             <div
               ref={rightPadRef}
               onPointerDown={(e) => {
@@ -862,11 +881,11 @@ export function ZombieController({ myPlayerId, myPlayer }: ZombieControllerProps
               onPointerCancel={() => {
                 setRightStick({ active: false, pointerId: null, x: 0, y: 0 });
               }}
-              className="relative flex h-32 w-32 sm:h-36 sm:w-36 items-center justify-center rounded-full border-[6px] border-[#52525B] bg-gradient-to-b from-[#18181B] to-[#09090B] shadow-[0_10px_24px_rgba(0,0,0,0.9),inset_0_5px_16px_rgba(0,0,0,0.95)] touch-none"
+              className="relative flex h-32 w-32 sm:h-32 sm:w-32 md:h-36 md:w-36 items-center justify-center rounded-full border-[6px] border-[#52525B] bg-gradient-to-b from-[#18181B] to-[#09090B] shadow-[0_10px_24px_rgba(0,0,0,0.9),inset_0_5px_16px_rgba(0,0,0,0.95)] touch-none"
             >
               <div className="pointer-events-none absolute inset-2 rounded-full border-2 border-[#EF4444]/45" />
               <div
-                className="flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center rounded-full border-2 border-[#FCA5A5]/85 bg-gradient-to-b from-[#EF4444] to-[#991B1B] text-white shadow-[0_0_24px_rgba(239,68,68,0.7),inset_0_2px_4px_rgba(255,255,255,0.3)] transition-transform duration-75"
+                className="flex h-14 w-14 md:h-16 md:w-16 items-center justify-center rounded-full border-2 border-[#FCA5A5]/85 bg-gradient-to-b from-[#EF4444] to-[#991B1B] text-white shadow-[0_0_24px_rgba(239,68,68,0.7),inset_0_2px_4px_rgba(255,255,255,0.3)] transition-transform duration-75"
                 style={{
                   transform: `translate(${rightStick.x * 34}px, ${rightStick.y * 34}px)`,
                 }}

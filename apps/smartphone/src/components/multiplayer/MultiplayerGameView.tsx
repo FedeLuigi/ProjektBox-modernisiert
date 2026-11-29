@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useId, useState } from 'react';
 import { ArrowLeft, Loader2, Menu, Play, RotateCcw } from 'lucide-react';
 import { GiExitDoor } from 'react-icons/gi';
 import type { Lobby } from '@projektbox/shared/types';
@@ -22,7 +22,7 @@ interface MultiplayerGameViewProps {
 
 export function MultiplayerGameView({
   lobby: initialLobby,
-  gameTitle: _gameTitle,
+  gameTitle,
   onLeave,
 }: MultiplayerGameViewProps) {
   const [lobby, setLobby] = useState<Lobby>(initialLobby);
@@ -32,6 +32,7 @@ export function MultiplayerGameView({
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isGameMenuOpen, setIsGameMenuOpen] = useState(false);
+  const gameMenuHeadingId = useId();
 
   const currentUser = useUserProfile();
   const activePlayers = lobby.players.filter((p) => !p.isTvScreen);
@@ -184,6 +185,21 @@ export function MultiplayerGameView({
   const isGoldMiner = lobby.gameId === 'gold-miner';
   const isFullScreenGame = isZombieSurvival || isGoldMiner;
 
+  // Escape schließt zuerst das geöffnete Spielmenü statt direkt die Lobby zu beenden
+  useEffect(() => {
+    if (!isGameMenuOpen || isGameOver) return;
+
+    const handleCaptureKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      setIsGameMenuOpen(false);
+    };
+
+    window.addEventListener('keydown', handleCaptureKeyDown, true);
+    return () => window.removeEventListener('keydown', handleCaptureKeyDown, true);
+  }, [isGameMenuOpen, isGameOver]);
+
   const BoardComponent = clientGameRegistry.get(lobby.gameId);
 
   return (
@@ -196,7 +212,7 @@ export function MultiplayerGameView({
 
       <div
         className={
-          (isFullScreenGame || isRoulette || isStadtLandFluss || isDrawAndGuess) && !isGameOver
+          (isFullScreenGame || isRoulette || isTexasHoldem || isStadtLandFluss || isDrawAndGuess) && !isGameOver
             ? 'relative z-10 flex flex-1 min-h-0 w-full h-full flex-col justify-between'
             : 'safe-game-shell relative z-10 mx-auto flex flex-1 min-h-0 w-full max-w-[1440px] flex-col justify-between'
         }
@@ -271,15 +287,15 @@ export function MultiplayerGameView({
               type="button"
               onClick={() => setIsGameMenuOpen(true)}
               aria-label="Spielmenü öffnen"
-              className={`fixed top-[max(0.65rem,calc(env(safe-area-inset-top,0px)+0.35rem))] left-[max(0.65rem,calc(env(safe-area-inset-left,0px)+0.35rem))] z-40 inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] tracking-wider uppercase shadow-lg backdrop-blur-md active:scale-95 cursor-pointer ${
-                isRoulette
-                  ? 'border-[#D4AF37]/75 bg-[#240A05]/90 font-serif font-bold text-amber-100'
+              className={`fixed top-[max(0.65rem,calc(env(safe-area-inset-top,0px)+0.35rem))] left-[max(0.65rem,calc(env(safe-area-inset-left,0px)+0.35rem))] z-40 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 py-2 text-[11px] tracking-wider uppercase shadow-lg backdrop-blur-md transition-colors active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24] cursor-pointer ${
+                isRoulette || isTexasHoldem
+                  ? 'border-[#D4AF37]/75 bg-[#240A05]/90 font-serif font-bold text-amber-100 hover:border-[#FDE047]'
                   : isStadtLandFluss || isDrawAndGuess
-                    ? 'border-[#1E3A8A]/35 bg-[#FAF6EE]/92 font-serif font-bold text-[#1E293B]'
-                    : 'border-white/20 bg-[#0F172A]/80 font-arcade text-white'
+                      ? 'border-[#1E3A8A]/35 bg-[#FAF6EE]/92 font-serif font-bold text-[#1E293B] hover:border-[#1E3A8A]'
+                      : 'border-white/20 bg-[#0B1120]/85 font-arcade text-white hover:border-[#FBBF24]'
               }`}
             >
-              <Menu className="h-3.5 w-3.5 text-[#FBBF24]" />
+              <Menu className="h-3.5 w-3.5 text-[#FBBF24]" aria-hidden="true" />
               <span>MENÜ</span>
             </button>
 
@@ -287,22 +303,25 @@ export function MultiplayerGameView({
               <div
                 role="dialog"
                 aria-modal="true"
-                aria-label="Spielmenü"
+                aria-labelledby={gameMenuHeadingId}
                 onClick={() => setIsGameMenuOpen(false)}
-                className="fixed inset-0 z-50 flex items-center justify-center bg-[#030712]/80 p-5 backdrop-blur-md animate-fade-in"
+                className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[#0B1120]/95 p-5 sm:p-8 backdrop-blur-md select-none animate-fade-in"
               >
                 <div
                   onClick={(e) => e.stopPropagation()}
-                  className="w-full max-w-sm rounded-3xl border border-white/15 bg-[#0F172A]/95 p-5 shadow-2xl"
+                  className="my-auto mx-auto flex w-full max-w-sm flex-col items-center gap-6 text-center"
                 >
-                  <div className="mb-4 flex items-center justify-between border-b border-white/10 pb-3">
-                    <div>
-                      <div className="font-arcade text-base text-white uppercase">
-                        SPIELMENÜ
-                      </div>
-                      <div className="font-arcade text-xs text-[#FDE68A] uppercase">
-                        RAUMCODE: {lobby.code}
-                      </div>
+                  <div className="flex w-full flex-col items-center gap-2 border-b border-white/12 pb-4">
+                    <span className="font-arcade text-xs tracking-[0.2em] text-[#FDE68A] uppercase tabular-nums">
+                      RAUMCODE: {lobby.code}
+                    </span>
+                    <div className="border-b-2 border-[#F59E0B] px-4 pb-1">
+                      <h2
+                        id={gameMenuHeadingId}
+                        className="font-arcade text-xl sm:text-2xl tracking-wider text-white uppercase"
+                      >
+                        {gameTitle || lobby.name || 'SPIELMENÜ'}
+                      </h2>
                     </div>
                     <HeaderStatusOverlay
                       lobby={lobby}
@@ -313,23 +332,26 @@ export function MultiplayerGameView({
                     />
                   </div>
 
-                  <div className="flex flex-col gap-2.5">
+                  <div className="flex w-full flex-col gap-3">
                     <OpenButton
-                      size="md"
+                      size="lg"
                       variant="primary"
                       fullWidth
                       onClick={() => setIsGameMenuOpen(false)}
                     >
-                      <Play className="h-4 w-4 fill-current" />
+                      <Play className="h-4 w-4 fill-current" aria-hidden="true" />
                       <span>WEITER SPIELEN</span>
                     </OpenButton>
                     <OpenButton
-                      size="md"
+                      size="lg"
                       variant="rose"
                       fullWidth
-                      onClick={onLeave}
+                      onClick={() => {
+                        setIsGameMenuOpen(false);
+                        onLeave();
+                      }}
                     >
-                      <ArrowLeft className="h-4 w-4" />
+                      <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                       <span>SPIEL VERLASSEN</span>
                     </OpenButton>
                   </div>
@@ -344,13 +366,14 @@ export function MultiplayerGameView({
           <button
             type="button"
             onClick={onLeave}
-            className={`font-goldminer fixed z-40 inline-flex items-center gap-1.5 rounded-xl border-2 border-[#78350F] bg-[#B45309]/95 px-3 py-1.5 text-sm text-amber-100 shadow-lg backdrop-blur-sm active:scale-95 ${
+            aria-label="Spiel verlassen"
+            className={`font-goldminer fixed z-40 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#D97706]/70 bg-[#0B1120]/95 px-3.5 py-2 text-sm text-[#FDE68A] shadow-lg backdrop-blur-md transition-colors hover:border-[#FBBF24] hover:text-white active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24] cursor-pointer ${
               lobby.isTvMode || !myPlayer?.isHost
                 ? 'top-[max(0.7rem,calc(env(safe-area-inset-top)+0.45rem))] left-[max(0.75rem,calc(env(safe-area-inset-left)+0.5rem))]'
                 : 'bottom-[max(1rem,calc(env(safe-area-inset-bottom,0px)+0.75rem))] left-[max(1rem,calc(env(safe-area-inset-left,0px)+0.75rem))]'
             }`}
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 text-[#FBBF24]" aria-hidden="true" />
             <span>EXIT</span>
           </button>
         )}
@@ -360,9 +383,10 @@ export function MultiplayerGameView({
           <button
             type="button"
             onClick={onLeave}
-            className="clip-tag-chamfer font-shooter-display fixed top-[max(0.65rem,calc(env(safe-area-inset-top)+0.35rem))] right-[max(1.5rem,calc(env(safe-area-inset-right)+1rem))] left-auto z-40 self-end w-fit inline-flex items-center gap-1.5 border-2 border-[#DC2626]/85 bg-gradient-to-b from-[#450A0A]/95 to-[#270606]/95 px-2.5 py-1 text-xs tracking-[0.16em] text-[#FCA5A5] uppercase shadow-[0_3px_10px_rgba(220,38,38,0.4)] active:scale-95"
+            aria-label="Spiel verlassen"
+            className="font-arcade fixed top-[max(0.65rem,calc(env(safe-area-inset-top)+0.35rem))] right-[max(1.5rem,calc(env(safe-area-inset-right)+1rem))] left-auto z-40 self-end w-fit inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/15 border-t-2 border-t-[#EF4444] bg-[#0B1120]/95 px-3.5 py-2 text-xs tracking-wider text-[#FCA5A5] uppercase shadow-lg backdrop-blur-md transition-colors hover:border-[#EF4444] hover:text-white active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24] cursor-pointer"
           >
-            <GiExitDoor className="h-4 w-4 text-[#EF4444]" />
+            <GiExitDoor className="h-4 w-4 text-[#EF4444]" aria-hidden="true" />
             <span>EXIT</span>
           </button>
         )}
@@ -447,7 +471,7 @@ export function MultiplayerGameView({
         ) : (
           <main
             className={`mx-auto flex w-full flex-1 min-h-0 flex-col overflow-hidden ${
-              isFullScreenGame || isRoulette || isStadtLandFluss || isDrawAndGuess
+              isFullScreenGame || isRoulette || isTexasHoldem || isStadtLandFluss || isDrawAndGuess
                 ? 'p-0'
                 : 'game-landscape-main items-center py-1.5 sm:py-3'
             }`}

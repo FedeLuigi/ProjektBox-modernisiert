@@ -975,51 +975,6 @@ body::-webkit-scrollbar,
     width: clamp(116px, 34dvh, 168px) !important;
   }
 
-  /* ─── Poker Texas Hold'em im Smartphone-Querformat (2-Spalten, skalierbar ohne Überlappung) ─── */
-  .poker-landscape-shell {
-    display: grid !important;
-    grid-template-columns: minmax(0, 1.15fr) minmax(14rem, 0.85fr) !important;
-    gap: 8px !important;
-    align-items: stretch !important;
-    overflow: hidden !important;
-  }
-
-  .poker-landscape-left {
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: space-between !important;
-    min-height: 0 !important;
-    overflow-y: auto !important;
-    gap: 3px !important;
-  }
-
-  .poker-landscape-table {
-    flex: 1 1 0% !important;
-    min-height: 0 !important;
-    padding: 4px 8px !important;
-    gap: 3px !important;
-  }
-
-  .poker-landscape-right {
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: flex-start !important;
-    min-height: 0 !important;
-    overflow-y: auto !important;
-    padding: 2px !important;
-    gap: 4px !important;
-  }
-
-  .poker-landscape-card {
-    height: clamp(2.65rem, 15dvh, 3.6rem) !important;
-    width: clamp(1.88rem, 10.6dvh, 2.55rem) !important;
-  }
-
-  .poker-landscape-slot {
-    height: clamp(2.65rem, 15dvh, 3.6rem) !important;
-    width: clamp(1.88rem, 10.6dvh, 2.55rem) !important;
-  }
-
   /* ─── Casino Roulette im Smartphone-Querformat (Drehrad & Spielbrett auf 1 Linie, Info oben, Chips mittig) ─── */
   .roulette-stage-portrait {
     display: none !important;

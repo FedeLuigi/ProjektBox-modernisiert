@@ -230,7 +230,7 @@ export function TvGameView({
         inert={hasActiveDialog}
         aria-hidden={hasActiveDialog}
         className={`${
-          isFullScreenGame || isRoulette || isStadtLandFluss || isDrawAndGuess
+          isFullScreenGame || isRoulette || isTexasHoldem || isStadtLandFluss || isDrawAndGuess
             ? 'relative z-10 flex flex-1 min-h-0 w-full h-full flex-col justify-between'
             : 'safe-tv-shell relative z-10 flex flex-1 min-h-0 w-full flex-col justify-between max-w-[1600px] mx-auto px-4 lg:px-8 py-3'
         } ${hasActiveDialog ? 'pointer-events-none' : ''}`}
@@ -241,12 +241,12 @@ export function TvGameView({
             type="button"
             onClick={() => setIsGameMenuOpen(true)}
             aria-label="Spielmenü öffnen"
-            className={`fixed top-[max(0.75rem,calc(env(safe-area-inset-top,0px)+0.5rem))] left-[max(0.75rem,calc(env(safe-area-inset-left,0px)+0.5rem))] z-40 inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs tracking-wider uppercase shadow-lg backdrop-blur-md transition-colors cursor-pointer ${
-              isRoulette
+            className={`fixed top-[max(0.75rem,calc(env(safe-area-inset-top,0px)+0.5rem))] left-[max(0.75rem,calc(env(safe-area-inset-left,0px)+0.5rem))] z-40 inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 py-2 text-xs tracking-wider uppercase shadow-lg backdrop-blur-md transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24] ${
+              isRoulette || isTexasHoldem
                 ? 'border-[#D4AF37]/75 bg-[#240A05]/90 font-serif font-bold text-amber-100 hover:border-[#FDE047] hover:text-[#FEF08A]'
                 : isStadtLandFluss || isDrawAndGuess
-                  ? 'border-[#1E3A8A]/35 bg-[#FAF6EE]/92 font-serif font-bold text-[#1E293B] hover:border-[#1E3A8A]'
-                  : 'border-white/20 bg-[#0B1120]/85 font-arcade text-white hover:border-[#FBBF24] hover:text-[#FDE68A]'
+                    ? 'border-[#1E3A8A]/35 bg-[#FAF6EE]/92 font-serif font-bold text-[#1E293B] hover:border-[#1E3A8A]'
+                    : 'border-white/20 bg-[#0B1120]/85 font-arcade text-white hover:border-[#FBBF24] hover:text-[#FDE68A]'
             }`}
           >
             <Menu className="h-4 w-4 text-[#FBBF24]" aria-hidden="true" />
@@ -259,7 +259,8 @@ export function TvGameView({
           <button
             type="button"
             onClick={onLeave}
-            className="font-goldminer fixed bottom-[max(1rem,calc(env(safe-area-inset-bottom,0px)+0.75rem))] left-[max(1rem,calc(env(safe-area-inset-left,0px)+0.75rem))] z-40 inline-flex items-center gap-2 rounded-xl border-2 border-[#78350F] bg-[#B45309]/90 px-3.5 py-2 text-sm text-amber-100 shadow-lg backdrop-blur-sm hover:bg-[#92400E] cursor-pointer"
+            aria-label="Gold Miner TV verlassen"
+            className="font-goldminer fixed bottom-[max(1rem,calc(env(safe-area-inset-bottom,0px)+0.75rem))] left-[max(1rem,calc(env(safe-area-inset-left,0px)+0.75rem))] z-40 inline-flex min-h-[44px] items-center gap-2 rounded-xl border-2 border-[#78350F] bg-[#B45309]/90 px-3.5 py-2 text-sm text-amber-100 shadow-lg backdrop-blur-sm transition-colors hover:bg-[#92400E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24] cursor-pointer"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span>EXIT TV</span>
@@ -271,9 +272,10 @@ export function TvGameView({
           <button
             type="button"
             onClick={() => setIsZombieMenuOpen(true)}
-            className="fixed top-[max(0.75rem,calc(env(safe-area-inset-top,0px)+0.5rem))] right-[max(0.75rem,calc(env(safe-area-inset-right,0px)+0.5rem))] left-auto z-40 self-end w-fit inline-flex items-center gap-2 border border-white/15 bg-[#070B12]/85 px-3.5 py-2 font-mono text-xs font-bold tracking-[0.18em] text-white uppercase backdrop-blur-md transition-colors hover:border-[#F59E0B] hover:text-[#FDE68A] cursor-pointer"
+            aria-label="Spielmenü öffnen"
+            className="fixed top-[max(0.75rem,calc(env(safe-area-inset-top,0px)+0.5rem))] right-[max(0.75rem,calc(env(safe-area-inset-right,0px)+0.5rem))] left-auto z-40 self-end w-fit inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/15 border-t-2 border-t-[#EF4444] bg-[#0B1120]/90 px-3.5 py-2 font-arcade text-xs tracking-wider text-white uppercase backdrop-blur-md transition-colors hover:border-[#F59E0B] hover:text-[#FDE68A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24] cursor-pointer"
           >
-            <SlidersHorizontal className="h-3.5 w-3.5 text-[#F59E0B]" aria-hidden="true" />
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#EF4444]" aria-hidden="true" />
             <span>OPTIONEN</span>
           </button>
         )}
@@ -399,14 +401,14 @@ export function TvGameView({
         ) : (
           <main
             className={`flex flex-1 min-h-0 flex-col items-center w-full ${
-              isFullScreenGame || isRoulette || isStadtLandFluss || isDrawAndGuess
+              isFullScreenGame || isRoulette || isTexasHoldem || isStadtLandFluss || isDrawAndGuess
                 ? 'overflow-hidden p-0'
                 : 'overflow-y-auto py-3'
             }`}
           >
             <div
               className={
-                isFullScreenGame || isRoulette || isStadtLandFluss || isDrawAndGuess
+                isFullScreenGame || isRoulette || isTexasHoldem || isStadtLandFluss || isDrawAndGuess
                   ? 'flex h-full w-full flex-1 min-h-0 flex-col'
                   : 'my-auto flex w-full flex-col items-center'
               }
@@ -490,7 +492,10 @@ export function TvGameView({
                 size="lg"
                 variant="rose"
                 fullWidth
-                onClick={onLeave}
+                onClick={() => {
+                  setIsGameMenuOpen(false);
+                  onLeave();
+                }}
               >
                 <LogOut className="h-4 w-4" aria-hidden="true" />
                 <span>EXIT TV</span>
@@ -500,7 +505,7 @@ export function TvGameView({
         </div>
       )}
 
-      {/* ZOMBIE ARENA SPIELMENÜ */}
+      {/* ZOMBIE ARENA SPIELMENÜ (#0B1120 Open Design Studio-Panel mit rotem Signalstreifen) */}
       {isZombieSurvival && !isGameOver && isZombieMenuOpen && (
         <div
           role="dialog"
@@ -508,45 +513,54 @@ export function TvGameView({
           aria-labelledby={zombieMenuHeadingId}
           data-tv-scope="modal"
           onClick={() => setIsZombieMenuOpen(false)}
-          className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[#0B1120]/95 p-6 backdrop-blur-md select-none animate-fade-in"
+          className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[#0B1120]/95 p-6 sm:p-10 backdrop-blur-md select-none animate-fade-in"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="my-auto mx-auto flex w-full max-w-sm flex-col gap-5 border border-white/15 border-t-2 border-t-[#EF4444] bg-[#070B12] p-6 text-center"
+            className="my-auto mx-auto flex w-full max-w-md flex-col items-center gap-7 border-t-2 border-t-[#EF4444] pt-6 text-center"
           >
-            <div className="flex flex-col gap-1">
-              <span className="font-mono text-[10px] tracking-[0.25em] text-[#94A3B8] uppercase">
+            <div className="flex w-full flex-col items-center gap-2.5 border-b border-white/12 pb-5">
+              <span className="font-arcade text-xs sm:text-sm tracking-[0.22em] text-[#FCA5A5] uppercase tabular-nums">
                 ZOMBIE ARENA 3D • RAUM {lobby.code}
               </span>
-              <h1
-                id={zombieMenuHeadingId}
-                className="font-mono text-xl font-bold tracking-[0.2em] text-white uppercase"
-              >
-                SPIELMENÜ
-              </h1>
+              <div className="border-b-2 border-[#EF4444] px-4 pb-1">
+                <h1
+                  id={zombieMenuHeadingId}
+                  className="font-arcade text-2xl sm:text-3xl tracking-wider text-white uppercase"
+                >
+                  SPIELMENÜ
+                </h1>
+              </div>
+              <HeaderStatusOverlay
+                lobby={lobby}
+                showWhenConnected
+                onExitExpired={onLeave}
+              />
             </div>
 
-            <div className="flex flex-col gap-3">
-              <button
-                type="button"
+            <div className="flex w-full flex-col gap-3.5">
+              <OpenButton
+                size="lg"
+                variant="primary"
+                fullWidth
                 data-tv-autofocus="true"
                 onClick={() => setIsZombieMenuOpen(false)}
-                className="inline-flex w-full items-center justify-center gap-2 border border-[#10B981]/60 bg-[#10B981]/20 px-4 py-3 font-mono text-xs font-bold tracking-[0.18em] text-[#6EE7B7] uppercase hover:bg-[#10B981]/30 cursor-pointer"
               >
-                <Play className="h-4 w-4" aria-hidden="true" />
+                <Play className="h-4 w-4 fill-current" aria-hidden="true" />
                 <span>WEITER SPIELEN</span>
-              </button>
-              <button
-                type="button"
+              </OpenButton>
+              <OpenButton
+                size="lg"
+                variant="rose"
+                fullWidth
                 onClick={() => {
                   setIsZombieMenuOpen(false);
                   onLeave();
                 }}
-                className="inline-flex w-full items-center justify-center gap-2 border border-[#EF4444]/60 bg-[#EF4444]/20 px-4 py-3 font-mono text-xs font-bold tracking-[0.18em] text-[#FCA5A5] uppercase hover:bg-[#EF4444]/30 cursor-pointer"
               >
                 <LogOut className="h-4 w-4" aria-hidden="true" />
-                <span>LOBBY VERLASSEN</span>
-              </button>
+                <span>EXIT TV</span>
+              </OpenButton>
             </div>
           </div>
         </div>
