@@ -1,4 +1,4 @@
-import { Bot, Settings, Tv } from 'lucide-react';
+import { Bot, QrCode, Settings } from 'lucide-react';
 import { PlayerAvatarButton, type AvatarConfig } from '@projektbox/ui';
 
 export interface MainMenuHeaderProps {
@@ -13,8 +13,8 @@ export interface MainMenuHeaderProps {
 }
 
 /**
- * Verschmolzene Kopfleiste im Open-Gallery-Stil:
- * Avatar + PROJEKT BOX links • SIMULIEREN, LOBBY BEITRETEN & Einstellungen rechts.
+ * Luftige Konsolen-Kopfzeile im Open-Design:
+ * Avatar + PROJEKT BOX links • optionaler Bot-Shortcut (ab Tablet), CODE / QR & OPTIONEN rechts.
  */
 export function MainMenuHeader({
   avatar,
@@ -27,33 +27,32 @@ export function MainMenuHeader({
   onOpenSettings,
 }: MainMenuHeaderProps) {
   return (
-    <div className="mx-auto w-full max-w-[1440px] shrink-0 px-4 sm:px-6 lg:px-8">
-      <header className="tablet-header landscape-top-bar relative z-30 flex w-full flex-nowrap items-center justify-between gap-2 sm:gap-3 border-b border-white/15 py-2 landscape:py-1">
-        {/* Links: Avatar + Wortmarke verschmolzen (unter 420px verborgen, damit nichts die Buttons rechts überlagert) */}
+    <div className="mx-auto w-full max-w-6xl shrink-0 px-1.5 sm:px-3">
+      <header className="tablet-header landscape-top-bar relative z-30 flex min-h-11 w-full flex-nowrap items-center justify-between gap-2 sm:gap-3 border-b border-white/12 py-1.5 landscape:py-1">
+        {/* Links: Avatar (klickbar -> Profil/Avatar) + kompakter Brand (im Landscape verborgen) */}
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <div className="shrink-0 rounded-full ring-2 ring-white/20 shadow-[0_4px_14px_rgba(0,0,0,0.35)]">
+          <div className="shrink-0 rounded-full ring-1 ring-white/20 shadow-[0_4px_14px_rgba(0,0,0,0.35)] [&_button]:min-h-[44px] [&_button]:min-w-[44px]">
             <PlayerAvatarButton avatar={avatar} onClick={onOpenProfile} />
           </div>
 
-          <div className="landscape-hide-logo landscape:hidden! hidden min-[420px]:block min-w-0 overflow-hidden border-b-2 border-[#F59E0B] px-1 pb-0.5 select-none">
-            <span className="font-arcade block truncate text-sm md:text-base lg:text-xl xl:text-2xl tracking-wider text-white uppercase drop-shadow-[0_2px_10px_rgba(15,23,42,0.75)]">
+          <div className="landscape-hide-logo landscape:hidden! min-w-0 border-b-2 border-[#F59E0B] px-0.5 pb-0.5 select-none">
+            <span className="font-arcade block truncate text-sm sm:text-base lg:text-xl tracking-wider text-white uppercase drop-shadow-[0_2px_10px_rgba(15,23,42,0.75)]">
               PROJEKT <span className="text-[#FBBF24]">BOX</span>
             </span>
           </div>
         </div>
 
-        {/* Rechts: SIMULIEREN, LOBBY BEITRETEN / LOBBY ANSEHEN & Einstellungen */}
-        <div className="shrink-0 flex items-center gap-1.5 sm:gap-2">
+        {/* Rechts: Optionaler Tablet-Shortcut, CODE / QR (oder LOBBY ÖFFNEN) & OPTIONEN */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {onOpenSimulation && (
             <button
               type="button"
               onClick={onOpenSimulation}
-              title="Spiele sofort allein mit Bots oder im TV-Modus simulieren"
-              className="font-arcade inline-flex h-8 sm:h-9 items-center gap-1 sm:gap-1.5 rounded-lg border border-[#38BDF8]/55 bg-[#0284C7]/15 px-2 sm:px-3 text-[10px] sm:text-xs tracking-wider text-[#BAE6FD] uppercase transition-all hover:bg-[#0284C7]/25 cursor-pointer active:scale-95"
+              title="Mit Bots testen"
+              className="font-arcade hidden md:inline-flex landscape:hidden! min-h-[44px] items-center gap-1.5 rounded-xl border border-[#38BDF8]/50 bg-[#0284C7]/12 px-3 text-xs tracking-wider text-[#BAE6FD] uppercase transition-all hover:bg-[#0284C7]/22 cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#38BDF8]"
             >
-              <Bot className="h-3.5 w-3.5 shrink-0" />
-              <span className="sm:hidden whitespace-nowrap">SIM</span>
-              <span className="hidden sm:inline whitespace-nowrap">SIMULIEREN</span>
+              <Bot className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="whitespace-nowrap">MIT BOTS</span>
             </button>
           )}
 
@@ -63,24 +62,24 @@ export function MainMenuHeader({
             title={
               hasActiveLobby
                 ? 'Zur laufenden Lobby zurückkehren'
-                : 'Mit einem bestehenden Lobby-Code oder QR-Code beitreten'
+                : 'Lobby per Code oder QR-Code beitreten'
             }
-            className={`font-arcade inline-flex h-8 sm:h-9 items-center gap-1 sm:gap-1.5 rounded-lg border px-2 sm:px-3.5 text-[10px] sm:text-xs tracking-wider uppercase transition-all cursor-pointer active:scale-95 ${
+            className={`font-arcade inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 sm:px-3.5 text-xs tracking-wider uppercase transition-all cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24] ${
               hasActiveLobby
                 ? 'border-[#34D399]/60 bg-[#10B981]/15 text-[#6EE7B7] hover:bg-[#10B981]/25'
-                : 'border-[#F59E0B]/60 bg-transparent text-[#FDE68A] hover:bg-[#F59E0B]/15'
+                : 'border-[#F59E0B]/55 bg-transparent text-[#FDE68A] hover:bg-[#F59E0B]/15'
             }`}
           >
             {hasActiveLobby ? (
-              <span className="h-2 w-2 rounded-full bg-[#34D399] shadow-[0_0_8px_#34D399] animate-pulse shrink-0" />
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 shrink-0 rounded-full bg-[#34D399] shadow-[0_0_8px_#34D399] animate-pulse"
+              />
             ) : (
-              <Tv className="h-3.5 w-3.5 shrink-0" />
+              <QrCode className="h-4 w-4 shrink-0" aria-hidden="true" />
             )}
-            <span className="sm:hidden whitespace-nowrap">
-              {hasActiveLobby ? 'LOBBY' : 'BEITRETEN'}
-            </span>
-            <span className="hidden sm:inline whitespace-nowrap">
-              {hasActiveLobby ? 'LOBBY ANSEHEN' : 'LOBBY BEITRETEN'}
+            <span className="whitespace-nowrap">
+              {hasActiveLobby ? 'LOBBY ÖFFNEN' : 'CODE / QR'}
             </span>
           </button>
 
@@ -92,18 +91,15 @@ export function MainMenuHeader({
                 ? 'Optionen & Einstellungen öffnen (App-Update verfügbar)'
                 : 'Optionen & Einstellungen öffnen'
             }
-            aria-label={
-              hasAppUpdate
-                ? 'Optionen & Einstellungen öffnen (App-Update verfügbar)'
-                : 'Optionen & Einstellungen öffnen'
-            }
-            className="relative flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg border border-white/20 bg-transparent text-white/80 transition-all hover:bg-white/10 hover:text-white cursor-pointer active:scale-95"
+            aria-label={hasAppUpdate ? 'Optionen – App-Update verfügbar' : 'Optionen'}
+            className="font-arcade relative inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/20 bg-transparent px-2.5 sm:px-3 text-xs tracking-wider text-white/85 uppercase transition-all hover:bg-white/10 hover:text-white cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
-            <Settings className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
+            <Settings className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline whitespace-nowrap">OPTIONEN</span>
             {hasAppUpdate && (
               <span
                 aria-hidden="true"
-                className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-[#F59E0B] ring-2 ring-[#1B2B40]"
+                className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-[#F59E0B] ring-2 ring-[#0B1120]"
               />
             )}
           </button>

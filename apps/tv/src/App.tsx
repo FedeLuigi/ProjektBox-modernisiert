@@ -281,7 +281,7 @@ export function App() {
   return (
     <div
       data-tv-app="true"
-      className="relative flex h-full min-h-lvh w-full flex-col overflow-hidden bg-[#1B2B40] text-white select-none"
+      className="relative flex h-full min-h-lvh w-full flex-col overflow-hidden bg-[#0B1120] text-white select-none"
     >
       {showSplash && (
         <SplashScreen

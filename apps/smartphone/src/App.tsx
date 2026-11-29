@@ -456,7 +456,7 @@ export function App() {
   }, [hasActiveOverlay]);
 
   return (
-    <div className="relative flex h-full min-h-lvh w-full flex-col overflow-hidden overflow-x-hidden bg-[#1B2B40] text-white select-none">
+    <div className="relative flex h-dvh min-h-dvh w-full flex-col overflow-hidden bg-[#0B1120] text-white select-none">
       {showSplash && (
         <SplashScreen
           onPrepareExit={handleSplashPrepareExit}
@@ -467,7 +467,7 @@ export function App() {
       <IslandBackground />
 
       {isJoiningDeepLink && !multiplayerGame && (
-        <div className="fixed inset-0 min-h-dvh z-50 flex w-full flex-col items-center justify-center bg-[#0F172A]/88 backdrop-blur-md select-none p-6">
+        <div className="fixed inset-0 min-h-dvh z-50 flex w-full flex-col items-center justify-center bg-[#0B1120]/90 backdrop-blur-md select-none p-6">
           <div className="flex w-full max-w-sm flex-col items-center gap-5 text-center animate-fade-in">
             <div className="border-b-2 border-[#F59E0B] px-3 pb-1">
               <span className="font-arcade text-2xl tracking-wider text-white uppercase">
@@ -528,6 +528,18 @@ export function App() {
                 activeSection={activeSection}
                 searchQuery={searchQuery}
                 filterCounts={filterCounts}
+                hasActiveLobby={Boolean(activeLobby)}
+                onOpenActiveLobby={handleOpenActiveLobby}
+                onOpenTvJoin={() => {
+                  triggerHaptic();
+                  setTvJoinError(null);
+                  setShowTvJoinModal(true);
+                }}
+                onOpenSimulation={() => {
+                  triggerHaptic();
+                  setSimulationError(null);
+                  setShowSimulationModal(true);
+                }}
                 onSelectGame={(gameId) => {
                   const found = games.find((g) => g.id === gameId);
                   if (found) handleLaunchGame(found, false);
