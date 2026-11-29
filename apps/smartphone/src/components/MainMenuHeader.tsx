@@ -1,4 +1,4 @@
-import { Bot, LogIn, Settings, Trophy, UserCheck } from 'lucide-react';
+import { Bot, Settings } from 'lucide-react';
 import { PlayerAvatarButton, type AvatarConfig } from '@projektbox/ui';
 
 export interface MainMenuHeaderProps {
@@ -6,10 +6,7 @@ export interface MainMenuHeaderProps {
   playerName?: string;
   hasActiveLobby?: boolean;
   hasAppUpdate?: boolean;
-  isGuestAccount?: boolean;
-  onOpenProfile?: () => void;
-  onOpenAccount: () => void;
-  onOpenLeaderboard: () => void;
+  onOpenProfile: () => void;
   onOpenSimulation?: () => void;
   onOpenTvJoin: () => void;
   onOpenActiveLobby?: () => void;
@@ -18,17 +15,15 @@ export interface MainMenuHeaderProps {
 
 /**
  * Luftige Konsolen-Kopfzeile im Open-Design:
- * Avatar (öffnet Konto & Profil) + PROJEKT BOX (im Landscape inkl. Nutzername) links •
- * optionaler Bot-Shortcut, aktiver Lobby-Status, Konto-Shortcut (ab Tablet), RANGLISTE & OPTIONEN rechts.
+ * Avatar (öffnet Profil & Avatar) + PROJEKT BOX (im Landscape inkl. Gastname) links •
+ * optionaler Bot-Shortcut, aktiver Lobby-Status & OPTIONEN rechts.
  */
 export function MainMenuHeader({
   avatar,
   playerName,
   hasActiveLobby = false,
   hasAppUpdate = false,
-  isGuestAccount = true,
-  onOpenAccount,
-  onOpenLeaderboard,
+  onOpenProfile,
   onOpenSimulation,
   onOpenTvJoin,
   onOpenActiveLobby,
@@ -37,14 +32,10 @@ export function MainMenuHeader({
   return (
     <div className="mx-auto w-full max-w-6xl shrink-0 px-1.5 sm:px-3">
       <header className="tablet-header landscape-top-bar relative z-30 flex min-h-11 w-full flex-nowrap items-center justify-between gap-2 sm:gap-3 border-b border-white/12 py-1.5 landscape:py-1">
-        {/* Links: Avatar (klickbar -> Konto & Profil) + Wortmarke (auch im Landscape ausgewogen) */}
+        {/* Links: Avatar (klickbar -> Profil/Avatar) + Wortmarke */}
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-          <div
-            className={`shrink-0 rounded-full ring-1 shadow-[0_4px_14px_rgba(0,0,0,0.35)] [&_button]:min-h-[44px] [&_button]:min-w-[44px] ${
-              !isGuestAccount ? 'ring-[#34D399]/75' : 'ring-white/30'
-            }`}
-          >
-            <PlayerAvatarButton avatar={avatar} onClick={onOpenAccount} />
+          <div className="shrink-0 rounded-full ring-1 ring-white/30 shadow-[0_4px_14px_rgba(0,0,0,0.35)] [&_button]:min-h-[44px] [&_button]:min-w-[44px]">
+            <PlayerAvatarButton avatar={avatar} onClick={onOpenProfile} />
           </div>
 
           <div className="min-w-0 border-b-2 border-[#F59E0B] px-0.5 pb-0.5 select-none">
@@ -60,7 +51,7 @@ export function MainMenuHeader({
           )}
         </div>
 
-        {/* Rechts: Optionaler Tablet-Shortcut, aktiver Lobby-Status, Konto (ab md), RANGLISTE & OPTIONEN */}
+        {/* Rechts: Optionaler Tablet-Shortcut, aktiver Lobby-Status & OPTIONEN */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {onOpenSimulation && (
             <button
@@ -90,39 +81,6 @@ export function MainMenuHeader({
               </span>
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={onOpenAccount}
-            title={
-              isGuestAccount
-                ? 'Anmelden oder Spielerkonto erstellen'
-                : 'Mein Spielerkonto öffnen'
-            }
-            className={`font-arcade hidden md:inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs tracking-wider uppercase transition-all cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 ${
-              isGuestAccount
-                ? 'border-white/20 bg-transparent text-white/85 hover:bg-white/10 hover:text-white focus-visible:outline-white'
-                : 'border-[#34D399]/50 bg-[#10B981]/12 text-[#A7F3D0] hover:bg-[#10B981]/22 focus-visible:outline-[#34D399]'
-            }`}
-          >
-            {isGuestAccount ? (
-              <LogIn className="h-4 w-4 shrink-0" aria-hidden="true" />
-            ) : (
-              <UserCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
-            )}
-            <span className="whitespace-nowrap">{isGuestAccount ? 'ANMELDEN' : 'KONTO'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenLeaderboard}
-            title="Rangliste & Statistik öffnen"
-            aria-label="Rangliste & Statistik"
-            className="font-arcade inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#F59E0B]/45 bg-[#F59E0B]/10 px-2.5 md:px-3 text-xs tracking-wider text-[#FDE68A] uppercase transition-all hover:bg-[#F59E0B]/20 cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24]"
-          >
-            <Trophy className="h-4 w-4 shrink-0 text-[#FBBF24]" aria-hidden="true" />
-            <span className="hidden md:inline whitespace-nowrap">RANGLISTE</span>
-          </button>
 
           <button
             type="button"

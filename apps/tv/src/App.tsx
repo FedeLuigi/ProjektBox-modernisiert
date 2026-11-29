@@ -1,10 +1,8 @@
 import { useCallback, useMemo, useState, useEffect, useRef } from 'react';
 import type { Lobby, NavSection } from '@projektbox/shared/types';
 import {
-  AccountAuthModal,
   GAMES,
   IslandBackground,
-  LeaderboardModal,
   SettingsSheet,
   SimulationModal,
   SplashScreen,
@@ -16,7 +14,6 @@ import {
   saveFavoriteGameIds,
   socketService,
   syncBackgroundMusic,
-  useAccountSession,
   useUserProfile,
   type Game,
   type RecentGameEntry,
@@ -28,7 +25,6 @@ import { useTvRemoteNavigation } from './utils/tvNavigation';
 
 export function App() {
   const userProfile = useUserProfile();
-  const accountSession = useAccountSession();
 
   const [showSplash, setShowSplash] = useState(true);
   const [isMenuPrepared, setIsMenuPrepared] = useState(false);
@@ -47,8 +43,6 @@ export function App() {
   const [restoredLobby, setRestoredLobby] = useState<Lobby | null>(null);
   const [activeLobby, setActiveLobby] = useState<Lobby | null>(null);
   const [showSettings, setShowSettings] = useState(false);
-  const [isAccountModalOpen, setIsAccountModalOpen] = useState(false);
-  const [isLeaderboardOpen, setIsLeaderboardOpen] = useState(false);
 
   const wasOverlayOpenRef = useRef(false);
   const lastFocusedBeforeOverlayRef = useRef<HTMLElement | null>(null);
@@ -240,14 +234,6 @@ export function App() {
       setShowSplash(false);
       return;
     }
-    if (isAccountModalOpen) {
-      setIsAccountModalOpen(false);
-      return;
-    }
-    if (isLeaderboardOpen) {
-      setIsLeaderboardOpen(false);
-      return;
-    }
     if (showSettings) {
       setShowSettings(false);
       return;
@@ -269,8 +255,6 @@ export function App() {
     }
   }, [
     activeLobby,
-    isAccountModalOpen,
-    isLeaderboardOpen,
     isStartingSimulation,
     showSettings,
     showSimulationModal,
@@ -280,17 +264,13 @@ export function App() {
 
   const activeScopeKey = showSplash
     ? 'splash'
-    : isAccountModalOpen
-      ? 'account'
-      : isLeaderboardOpen
-        ? 'leaderboard'
-        : showSettings
-          ? 'settings'
-          : showSimulationModal
-            ? 'simulation'
-            : tvGame
-              ? `game:${tvGame.id}:${activeLobby?.status || 'lobby'}`
-              : `gallery:${activeSection}`;
+    : showSettings
+      ? 'settings'
+      : showSimulationModal
+        ? 'simulation'
+        : tvGame
+          ? `game:${tvGame.id}:${activeLobby?.status || 'lobby'}`
+          : `gallery:${activeSection}`;
 
   useTvRemoteNavigation({
     enabled: true,
@@ -302,9 +282,7 @@ export function App() {
     showSplash ||
     Boolean(tvGame) ||
     showSimulationModal ||
-    showSettings ||
-    isAccountModalOpen ||
-    isLeaderboardOpen;
+    showSettings;
 
   useEffect(() => {
     if (!isMenuPrepared) return;
@@ -368,8 +346,6 @@ export function App() {
         >
           <TvHeader
             hasActiveLobby={Boolean(activeLobby)}
-            isGuest={accountSession.isGuest}
-            accountName={accountSession.user?.name}
             onOpenSimulation={() => {
               captureFocusBeforeOverlay();
               setSimulationError(null);
@@ -381,14 +357,6 @@ export function App() {
               const matched = GAMES.find((g) => g.id === activeLobby.gameId) || GAMES[0];
               setRestoredLobby(activeLobby);
               setTvGame(matched);
-            }}
-            onOpenLeaderboard={() => {
-              captureFocusBeforeOverlay();
-              setIsLeaderboardOpen(true);
-            }}
-            onOpenAccount={() => {
-              captureFocusBeforeOverlay();
-              setIsAccountModalOpen(true);
             }}
             onOpenSettings={() => {
               captureFocusBeforeOverlay();
@@ -466,24 +434,6 @@ export function App() {
           } catch {
             // ignore
           }
-        }}
-      />
-
-      <AccountAuthModal
-        isOpen={isAccountModalOpen}
-        onClose={() => setIsAccountModalOpen(false)}
-        onOpenLeaderboard={() => {
-          setIsAccountModalOpen(false);
-          setIsLeaderboardOpen(true);
-        }}
-      />
-
-      <LeaderboardModal
-        isOpen={isLeaderboardOpen}
-        onClose={() => setIsLeaderboardOpen(false)}
-        onOpenAccount={() => {
-          setIsLeaderboardOpen(false);
-          setIsAccountModalOpen(true);
         }}
       />
     </div>
