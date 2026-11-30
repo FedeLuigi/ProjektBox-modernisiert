@@ -2,43 +2,31 @@ export function IslandBackground() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none bg-[#0B1120]"
+      className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none bg-[#090A0F]"
     >
-      {/* Nahtloser Obsidian-Studio-Grundverlauf */}
+      {/* Nahtloser Cinema-Schwarz-Anthrazit-Grundverlauf */}
       <div
         className="absolute inset-0"
         style={{
-          background: 'linear-gradient(135deg, #0B1120 0%, #111A2E 52%, #090E1A 100%)',
+          background: 'linear-gradient(160deg, #090A0F 0%, #0D0F18 54%, #11131D 100%)',
         }}
       />
 
-      {/* Weiches warmes Studio-Lichtfeld oben links (Bernstein 12%) */}
-      <div
-        className="absolute inset-0"
-        style={{
-          background:
-            'radial-gradient(circle at 14% 16%, rgba(245, 158, 11, 0.12) 0%, rgba(245, 158, 11, 0.04) 34%, transparent 66%)',
-        }}
-      />
-
-      {/* Weiches kühles Studio-Lichtfeld unten rechts (Cobalt/Cyan 10%) */}
+      {/* Sanftes Cinema-Rot Top-Ambient */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            'radial-gradient(circle at 86% 84%, rgba(56, 189, 248, 0.10) 0%, rgba(56, 189, 248, 0.03) 36%, transparent 68%)',
+            'radial-gradient(ellipse 72% 48% at 22% 8%, rgba(229, 9, 20, 0.13) 0%, rgba(229, 9, 20, 0.045) 42%, transparent 72%)',
         }}
       />
 
-      {/* Ultrafeines optisches Studio-Punkt-Raster ohne Kanten oder Rahmen */}
+      {/* Kühler Indigo-Schimmer unten rechts */}
       <div
-        className="absolute inset-0 opacity-60"
+        className="absolute inset-0"
         style={{
-          backgroundImage: 'radial-gradient(circle, rgba(226, 232, 240, 0.11) 1px, transparent 1px)',
-          backgroundSize: '28px 28px',
-          maskImage: 'radial-gradient(ellipse 85% 80% at 50% 48%, #000 32%, transparent 100%)',
-          WebkitMaskImage:
-            'radial-gradient(ellipse 85% 80% at 50% 48%, #000 32%, transparent 100%)',
+          background:
+            'radial-gradient(circle at 86% 86%, rgba(99, 102, 241, 0.11) 0%, rgba(79, 70, 229, 0.035) 38%, transparent 70%)',
         }}
       />
     </div>

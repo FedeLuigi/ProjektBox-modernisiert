@@ -205,7 +205,7 @@ export function MultiplayerGameView({
   return (
     <div
       className={`fixed inset-0 z-50 flex w-full flex-col overflow-hidden overflow-x-hidden text-white select-none animate-fade-in ${
-        !isGameOver ? getGameStageBgClass(lobby.gameId) : 'bg-[#0B1120]'
+        !isGameOver ? getGameStageBgClass(lobby.gameId) : 'bg-[#090A0F]'
       }`}
     >
       {isGameOver && <BackgroundCometCanvas opacity={0.85} />}
@@ -305,24 +305,23 @@ export function MultiplayerGameView({
                 aria-modal="true"
                 aria-labelledby={gameMenuHeadingId}
                 onClick={() => setIsGameMenuOpen(false)}
-                className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[#0B1120]/95 p-5 sm:p-8 backdrop-blur-md select-none animate-fade-in"
+                className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[#090A0F]/95 p-5 sm:p-8 backdrop-blur-2xl select-none animate-fade-in"
               >
                 <div
                   onClick={(e) => e.stopPropagation()}
                   className="my-auto mx-auto flex w-full max-w-sm flex-col items-center gap-6 text-center"
                 >
-                  <div className="flex w-full flex-col items-center gap-2 border-b border-white/12 pb-4">
-                    <span className="font-arcade text-xs tracking-[0.2em] text-[#FDE68A] uppercase tabular-nums">
+                  <div className="flex w-full flex-col items-center gap-2.5 border-b border-white/10 pb-5">
+                    <span className="text-xs font-semibold tracking-[0.2em] text-white/60 uppercase tabular-nums">
                       RAUMCODE: {lobby.code}
                     </span>
-                    <div className="border-b-2 border-[#F59E0B] px-4 pb-1">
-                      <h2
-                        id={gameMenuHeadingId}
-                        className="font-arcade text-xl sm:text-2xl tracking-wider text-white uppercase"
-                      >
-                        {gameTitle || lobby.name || 'SPIELMENÜ'}
-                      </h2>
-                    </div>
+                    <h2
+                      id={gameMenuHeadingId}
+                      className="font-arcade text-2xl sm:text-3xl tracking-wider text-white uppercase"
+                    >
+                      {gameTitle || lobby.name || 'SPIELMENÜ'}
+                    </h2>
+                    <span aria-hidden="true" className="h-[3px] w-12 rounded-full bg-[#E50914]" />
                     <HeaderStatusOverlay
                       lobby={lobby}
                       currentUserId={currentUser.id}

@@ -204,29 +204,32 @@ export function TvJoinModal({
       onClick={() => {
         if (!isJoining) handleClose();
       }}
-      className="fixed inset-0 z-50 flex w-full flex-col overflow-hidden overscroll-contain bg-[#0B1120]/95 pt-[calc(12px+env(safe-area-inset-top,0px))] pb-[calc(12px+env(safe-area-inset-bottom,0px))] pl-[max(14px,env(safe-area-inset-left,0px))] pr-[max(14px,env(safe-area-inset-right,0px))] sm:pt-[calc(24px+env(safe-area-inset-top,0px))] sm:pb-[calc(24px+env(safe-area-inset-bottom,0px))] sm:pl-[max(28px,env(safe-area-inset-left,0px))] sm:pr-[max(28px,env(safe-area-inset-right,0px))] backdrop-blur-md select-none animate-fade-in"
+      className="fixed inset-0 z-50 flex w-full flex-col overflow-hidden overscroll-contain bg-[#090A0F]/95 pt-[calc(12px+env(safe-area-inset-top,0px))] pb-[calc(12px+env(safe-area-inset-bottom,0px))] pl-[max(14px,env(safe-area-inset-left,0px))] pr-[max(14px,env(safe-area-inset-right,0px))] sm:pt-[calc(24px+env(safe-area-inset-top,0px))] sm:pb-[calc(24px+env(safe-area-inset-bottom,0px))] sm:pl-[max(28px,env(safe-area-inset-left,0px))] sm:pr-[max(28px,env(safe-area-inset-right,0px))] backdrop-blur-2xl select-none animate-fade-in"
     >
       <div
         onClick={(e) => e.stopPropagation()}
         className="mx-auto flex flex-1 min-h-0 w-full max-w-3xl flex-col gap-3 landscape:gap-2"
       >
-        {/* Kopfzeile: ZURÜCK links • Titel mittig • Aktualisieren rechts */}
+        {/* Einheitliche Cinema-Kopfzeile */}
         <header className="flex shrink-0 items-center justify-between gap-2">
           <button
             type="button"
             onClick={handleBackClick}
-            className="font-arcade inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] px-3.5 text-xs tracking-wider text-white uppercase transition-colors hover:bg-white/12 cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-4 text-xs font-semibold tracking-wider text-white uppercase transition-colors hover:bg-white/[0.16] cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>ZURÜCK</span>
           </button>
 
-          <h1
-            id={headingId}
-            className="font-arcade truncate text-base sm:text-xl landscape:text-base tracking-wider text-white uppercase"
-          >
-            RÄUME <span className="text-[#FBBF24]">&amp; CODE</span>
-          </h1>
+          <div className="flex flex-col items-center gap-1">
+            <h1
+              id={headingId}
+              className="font-arcade truncate text-base sm:text-xl landscape:text-base tracking-wider text-white uppercase"
+            >
+              AM TV <span className="text-[#E50914]">SPIELEN</span>
+            </h1>
+            <span aria-hidden="true" className="h-[2px] w-10 rounded-full bg-[#E50914]" />
+          </div>
 
           <button
             type="button"
@@ -234,10 +237,10 @@ export function TvJoinModal({
             disabled={isLoadingLobbies}
             aria-label="Öffentliche Räume aktualisieren"
             title="Öffentliche Räume aktualisieren"
-            className="font-arcade inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] px-3 text-xs tracking-wider text-white/85 uppercase transition-colors hover:bg-white/12 hover:text-white disabled:opacity-50 cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24]"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-3.5 text-xs font-semibold tracking-wider text-white/85 uppercase transition-colors hover:bg-white/[0.16] hover:text-white disabled:opacity-50 cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             <RefreshCw
-              className={`h-4 w-4 shrink-0 ${isLoadingLobbies ? 'animate-spin text-[#FBBF24]' : ''}`}
+              className={`h-4 w-4 shrink-0 ${isLoadingLobbies ? 'animate-spin text-[#E50914]' : ''}`}
               aria-hidden="true"
             />
             <span className="hidden sm:inline">AKTUALISIEREN</span>
@@ -249,7 +252,7 @@ export function TvJoinModal({
           role="tablist"
           aria-label="Beitrittsart"
           onKeyDown={handleTabKeyDown}
-          className="no-scrollbar flex w-full shrink-0 flex-nowrap items-center gap-4 sm:gap-6 overflow-x-auto border-b border-white/12 px-1"
+          className="no-scrollbar flex w-full shrink-0 flex-nowrap items-center gap-3 sm:gap-6 overflow-x-auto border-b border-white/12 px-1"
         >
           <button
             ref={(el) => {
@@ -261,15 +264,15 @@ export function TvJoinModal({
             aria-selected={activeTab === 'rooms'}
             tabIndex={activeTab === 'rooms' ? 0 : -1}
             onClick={() => setActiveTab('rooms')}
-            className={`font-arcade relative inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap text-xs sm:text-sm tracking-wider uppercase transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24] ${
+            className={`relative inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] sm:text-sm font-semibold tracking-wider uppercase transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
               activeTab === 'rooms'
-                ? 'text-[#FDE68A] border-b-[3px] border-[#F59E0B]'
-                : 'text-[#94A3B8] hover:text-white border-b-[3px] border-transparent'
+                ? 'text-white border-b-[3px] border-[#E50914]'
+                : 'text-white/55 hover:text-white border-b-[3px] border-transparent'
             }`}
           >
             <Radio
               className={`h-3.5 w-3.5 shrink-0 ${
-                waitingCount > 0 ? 'text-[#34D399]' : 'text-current'
+                waitingCount > 0 ? 'text-emerald-400' : 'text-current'
               }`}
               aria-hidden="true"
             />
@@ -287,10 +290,10 @@ export function TvJoinModal({
             aria-selected={activeTab === 'code'}
             tabIndex={activeTab === 'code' ? 0 : -1}
             onClick={() => setActiveTab('code')}
-            className={`font-arcade relative inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap text-xs sm:text-sm tracking-wider uppercase transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24] ${
+            className={`relative inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] sm:text-sm font-semibold tracking-wider uppercase transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
               activeTab === 'code'
-                ? 'text-[#FDE68A] border-b-[3px] border-[#F59E0B]'
-                : 'text-[#94A3B8] hover:text-white border-b-[3px] border-transparent'
+                ? 'text-white border-b-[3px] border-[#E50914]'
+                : 'text-white/55 hover:text-white border-b-[3px] border-transparent'
             }`}
           >
             <Hash className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -307,10 +310,10 @@ export function TvJoinModal({
             aria-selected={activeTab === 'qr'}
             tabIndex={activeTab === 'qr' ? 0 : -1}
             onClick={() => setActiveTab('qr')}
-            className={`font-arcade relative inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap text-xs sm:text-sm tracking-wider uppercase transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24] ${
+            className={`relative inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap text-[11px] sm:text-sm font-semibold tracking-wider uppercase transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
               activeTab === 'qr'
-                ? 'text-[#FDE68A] border-b-[3px] border-[#F59E0B]'
-                : 'text-[#94A3B8] hover:text-white border-b-[3px] border-transparent'
+                ? 'text-white border-b-[3px] border-[#E50914]'
+                : 'text-white/55 hover:text-white border-b-[3px] border-transparent'
             }`}
           >
             <QrCode className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

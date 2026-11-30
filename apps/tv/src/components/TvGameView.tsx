@@ -220,7 +220,7 @@ export function TvGameView({
     <div
       data-tv-scope="modal"
       className={`fixed inset-0 z-50 flex w-full flex-col justify-between overflow-hidden text-white select-none animate-fade-in ${
-        !isGameOver ? getGameStageBgClass(lobby.gameId) : 'bg-[#0B1120]'
+        !isGameOver ? getGameStageBgClass(lobby.gameId) : 'bg-[#090A0F]'
       }`}
     >
       {isGameOver && <BackgroundCometCanvas opacity={0.85} />}
@@ -452,24 +452,23 @@ export function TvGameView({
           aria-labelledby={gameMenuHeadingId}
           data-tv-scope="modal"
           onClick={() => setIsGameMenuOpen(false)}
-          className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[#0B1120]/95 p-6 sm:p-10 backdrop-blur-md select-none animate-fade-in"
+          className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[#090A0F]/95 p-6 sm:p-10 backdrop-blur-2xl select-none animate-fade-in"
         >
           <div
             onClick={(e) => e.stopPropagation()}
             className="my-auto mx-auto flex w-full max-w-md flex-col items-center gap-7 text-center"
           >
-            <div className="flex w-full flex-col items-center gap-2.5 border-b border-white/12 pb-5">
-              <span className="font-arcade text-xs sm:text-sm tracking-[0.22em] text-[#FDE68A] uppercase tabular-nums">
+            <div className="flex w-full flex-col items-center gap-2.5 border-b border-white/10 pb-5">
+              <span className="text-xs sm:text-sm font-semibold tracking-[0.22em] text-white/60 uppercase tabular-nums">
                 RAUMCODE: {lobby.code}
               </span>
-              <div className="border-b-2 border-[#F59E0B] px-4 pb-1">
-                <h1
-                  id={gameMenuHeadingId}
-                  className="font-arcade text-2xl sm:text-3xl tracking-wider text-white uppercase"
-                >
-                  {gameTitle || lobby.name}
-                </h1>
-              </div>
+              <h1
+                id={gameMenuHeadingId}
+                className="font-arcade text-2xl sm:text-3xl tracking-wider text-white uppercase"
+              >
+                {gameTitle || lobby.name}
+              </h1>
+              <span aria-hidden="true" className="h-[3px] w-12 rounded-full bg-[#E50914]" />
               <HeaderStatusOverlay
                 lobby={lobby}
                 showWhenConnected
@@ -513,24 +512,23 @@ export function TvGameView({
           aria-labelledby={zombieMenuHeadingId}
           data-tv-scope="modal"
           onClick={() => setIsZombieMenuOpen(false)}
-          className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[#0B1120]/95 p-6 sm:p-10 backdrop-blur-md select-none animate-fade-in"
+          className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[#090A0F]/95 p-6 sm:p-10 backdrop-blur-2xl select-none animate-fade-in"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="my-auto mx-auto flex w-full max-w-md flex-col items-center gap-7 border-t-2 border-t-[#EF4444] pt-6 text-center"
+            className="my-auto mx-auto flex w-full max-w-md flex-col items-center gap-7 border-t-2 border-t-[#E50914] pt-6 text-center"
           >
-            <div className="flex w-full flex-col items-center gap-2.5 border-b border-white/12 pb-5">
-              <span className="font-arcade text-xs sm:text-sm tracking-[0.22em] text-[#FCA5A5] uppercase tabular-nums">
+            <div className="flex w-full flex-col items-center gap-2.5 border-b border-white/10 pb-5">
+              <span className="text-xs sm:text-sm font-semibold tracking-[0.22em] text-rose-300 uppercase tabular-nums">
                 ZOMBIE ARENA 3D • RAUM {lobby.code}
               </span>
-              <div className="border-b-2 border-[#EF4444] px-4 pb-1">
-                <h1
-                  id={zombieMenuHeadingId}
-                  className="font-arcade text-2xl sm:text-3xl tracking-wider text-white uppercase"
-                >
-                  SPIELMENÜ
-                </h1>
-              </div>
+              <h1
+                id={zombieMenuHeadingId}
+                className="font-arcade text-2xl sm:text-3xl tracking-wider text-white uppercase"
+              >
+                SPIELMENÜ
+              </h1>
+              <span aria-hidden="true" className="h-[3px] w-12 rounded-full bg-[#E50914]" />
               <HeaderStatusOverlay
                 lobby={lobby}
                 showWhenConnected
@@ -573,7 +571,7 @@ export function TvGameView({
           aria-modal="true"
           aria-labelledby={gameOverHeadingId}
           data-tv-scope="modal"
-          className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[#0B1120]/94 p-6 sm:p-10 backdrop-blur-md select-none animate-fade-in"
+          className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-[#090A0F]/95 p-6 sm:p-10 backdrop-blur-2xl select-none animate-fade-in"
         >
           <div className="my-auto mx-auto flex w-full max-w-4xl flex-col items-center gap-7 sm:gap-8 text-center">
             <div className="flex flex-col items-center gap-2">

@@ -15,7 +15,6 @@ import {
 import type { Lobby } from '@projektbox/shared/types';
 import {
   AvatarCustomizerModal,
-  BackgroundCometCanvas,
   GAMES,
   HeaderStatusOverlay,
   LobbyGameSwitcherModal,
@@ -437,19 +436,20 @@ export function LobbyScreen({
   const titleBlock = (
     <div className="lobby-landscape-hide-title flex flex-col items-center gap-2 text-center">
       <div className="flex flex-wrap items-center justify-center gap-2.5">
-        <div className="border-b-2 border-[#F59E0B] px-1 pb-0.5">
-          <h1 className="lobby-landscape-title font-arcade text-xl sm:text-3xl lg:text-[38px] leading-tight tracking-wider text-white uppercase drop-shadow-[0_4px_16px_rgba(0,0,0,0.45)]">
+        <div className="flex flex-col items-center gap-1">
+          <h1 className="lobby-landscape-title font-arcade text-xl sm:text-3xl lg:text-[38px] leading-tight tracking-wider text-white uppercase">
             {activeGame.title}
           </h1>
+          <span aria-hidden="true" className="h-[2px] w-12 rounded-full bg-[#E50914]" />
         </div>
 
         {canManageLobby && (
           <button
             type="button"
             onClick={() => setIsGameSwitcherOpen(true)}
-            className="font-arcade inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#F59E0B]/45 bg-[#F59E0B]/10 px-3 text-xs tracking-wider text-[#FDE68A] uppercase transition-colors hover:bg-[#F59E0B]/20 cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24]"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-3.5 text-xs font-semibold tracking-wider text-white uppercase transition-colors hover:bg-white/[0.16] cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
-            <Gamepad2 className="h-4 w-4 shrink-0 text-[#FBBF24]" aria-hidden="true" />
+            <Gamepad2 className="h-4 w-4 shrink-0 text-white/80" aria-hidden="true" />
             <span>SPIEL WECHSELN</span>
           </button>
         )}
@@ -565,9 +565,16 @@ export function LobbyScreen({
       role="dialog"
       aria-modal="true"
       aria-label={`${activeGame.title} Lobby`}
-      className="fixed inset-0 z-50 flex w-full flex-col overflow-hidden overflow-x-hidden bg-[#0B1120] text-white select-none animate-fade-in"
+      className="fixed inset-0 z-50 flex w-full flex-col overflow-hidden overflow-x-hidden bg-[#090A0F] text-white select-none animate-fade-in"
     >
-      <BackgroundCometCanvas opacity={0.75} />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0"
+        style={{
+          background:
+            'radial-gradient(ellipse 75% 45% at 25% 0%, rgba(229, 9, 20, 0.12) 0%, transparent 70%)',
+        }}
+      />
 
       <div
         inert={hasNestedModal}
@@ -576,14 +583,14 @@ export function LobbyScreen({
           hasNestedModal ? 'pointer-events-none' : ''
         }`}
       >
-        {/* Kopfzeile: ZURÜCK & VERLASSEN links • Spieltitel + SPIEL WECHSELN im Querformat mittig • Status rechts */}
-        <header className="tablet-header relative flex w-full shrink-0 items-center justify-between gap-2 border-b border-white/12 pb-2 landscape:pb-1">
+        {/* Einheitliche Cinema-Kopfzeile */}
+        <header className="tablet-header relative flex w-full shrink-0 items-center justify-between gap-2 border-b border-white/10 pb-2 landscape:pb-1">
           <div className="flex items-center gap-2 shrink-0">
             {!isTvControlledGuest && (
               <button
                 type="button"
                 onClick={handleBack}
-                className="font-arcade inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-white/[0.05] px-3 text-xs tracking-wider text-white/90 uppercase transition-all hover:bg-white/12 hover:text-white cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24]"
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-3.5 text-xs font-semibold tracking-wider text-white uppercase transition-all hover:bg-white/[0.16] cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>ZURÜCK</span>
@@ -595,7 +602,7 @@ export function LobbyScreen({
                 type="button"
                 onClick={() => void handleLeaveLobby()}
                 title="Lobby endgültig verlassen"
-                className="font-arcade inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[#FDA4AF]/35 bg-[#E11D48]/15 px-3 text-xs tracking-wider text-[#FECDD3] uppercase transition-all hover:bg-[#E11D48]/30 hover:text-white cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FDA4AF]"
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-[#E50914]/45 bg-[#E50914]/15 px-3.5 text-xs font-semibold tracking-wider text-rose-200 uppercase transition-all hover:bg-[#E50914]/28 hover:text-white cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>VERLASSEN</span>
@@ -605,7 +612,7 @@ export function LobbyScreen({
 
           <div className="lobby-landscape-header-title hidden min-w-0">
             <div className="flex min-w-0 items-center justify-center gap-2.5">
-              <div className="min-w-0 border-b-2 border-[#F59E0B] px-1 pb-0.5 select-none">
+              <div className="min-w-0 border-b-2 border-[#E50914] px-1 pb-0.5 select-none">
                 <span className="font-arcade block truncate text-sm sm:text-base tracking-wider text-white uppercase">
                   {activeGame.title}
                 </span>
@@ -615,9 +622,9 @@ export function LobbyScreen({
                 <button
                   type="button"
                   onClick={() => setIsGameSwitcherOpen(true)}
-                  className="font-arcade inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[#F59E0B]/45 bg-[#F59E0B]/10 px-3 text-xs tracking-wider text-[#FDE68A] uppercase transition-colors hover:bg-[#F59E0B]/20 cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24]"
+                  className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-3 text-xs font-semibold tracking-wider text-white uppercase transition-colors hover:bg-white/[0.16] cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
-                  <Gamepad2 className="h-4 w-4 shrink-0 text-[#FBBF24]" aria-hidden="true" />
+                  <Gamepad2 className="h-4 w-4 shrink-0 text-white/80" aria-hidden="true" />
                   <span>SPIEL WECHSELN</span>
                 </button>
               )}

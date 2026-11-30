@@ -12,7 +12,6 @@ import {
 } from 'lucide-react';
 import type { Lobby } from '@projektbox/shared/types';
 import {
-  BackgroundCometCanvas,
   GAMES,
   HeaderStatusOverlay,
   LobbyGameSwitcherModal,
@@ -369,9 +368,16 @@ export function TvLobbyScreen({
       aria-modal="true"
       aria-labelledby={headingId}
       data-tv-scope="modal"
-      className="fixed inset-0 z-50 flex w-full flex-col overflow-hidden bg-[#0B1120] text-white select-none animate-fade-in"
+      className="fixed inset-0 z-50 flex w-full flex-col overflow-hidden bg-[#090A0F] text-white select-none animate-fade-in"
     >
-      <BackgroundCometCanvas opacity={0.85} />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0"
+        style={{
+          background:
+            'radial-gradient(ellipse 75% 45% at 25% 0%, rgba(229, 9, 20, 0.12) 0%, transparent 70%)',
+        }}
+      />
 
       <div
         inert={hasInnerModal}
@@ -380,13 +386,13 @@ export function TvLobbyScreen({
           hasInnerModal ? 'pointer-events-none' : ''
         }`}
       >
-        {/* Ruhige Konsolen-Kopfzeile mit mittig zentriertem Spieltitel */}
-        <header className="relative grid w-full shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b border-white/12 pb-3.5">
+        {/* Einheitliche Cinema-Kopfzeile */}
+        <header className="relative grid w-full shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b border-white/10 pb-3.5">
           <div className="flex min-w-0 items-center justify-start gap-3">
             <button
               type="button"
               onClick={handleBack}
-              className="font-arcade inline-flex min-h-[44px] h-11 shrink-0 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 text-sm tracking-wider text-white uppercase transition-colors hover:bg-white/12 cursor-pointer"
+              className="inline-flex min-h-[44px] h-11 shrink-0 items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-4 text-xs sm:text-sm font-semibold tracking-wider text-white uppercase transition-colors hover:bg-white/[0.16] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>ZURÜCK</span>
@@ -396,7 +402,7 @@ export function TvLobbyScreen({
               <button
                 type="button"
                 onClick={() => void handleLeaveLobby()}
-                className="font-arcade inline-flex min-h-[44px] h-11 shrink-0 items-center gap-2 rounded-xl border border-[#FDA4AF]/35 bg-[#E11D48]/18 px-4 text-sm tracking-wider text-[#FECDD3] uppercase transition-colors hover:bg-[#E11D48]/30 cursor-pointer"
+                className="inline-flex min-h-[44px] h-11 shrink-0 items-center gap-2 rounded-full border border-[#E50914]/45 bg-[#E50914]/15 px-4 text-xs sm:text-sm font-semibold tracking-wider text-rose-200 uppercase transition-colors hover:bg-[#E50914]/28 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="hidden sm:inline">RAUM SCHLIESSEN</span>
@@ -404,14 +410,15 @@ export function TvLobbyScreen({
             )}
           </div>
 
-          <div className="flex items-center justify-center px-2 text-center">
+          <div className="flex flex-col items-center justify-center gap-1 px-2 text-center">
             <h1
               id={headingId}
-              className="font-arcade inline-flex items-center gap-2.5 border-b-2 border-[#F59E0B] px-3 pb-1 whitespace-nowrap text-xl lg:text-2xl tracking-wider text-white uppercase"
+              className="font-arcade inline-flex items-center gap-2.5 whitespace-nowrap text-xl lg:text-2xl tracking-wider text-white uppercase"
             >
-              <Tv className="h-5 w-5 shrink-0 text-[#FBBF24]" aria-hidden="true" />
+              <Tv className="h-5 w-5 shrink-0 text-[#E50914]" aria-hidden="true" />
               <span>{activeGame.title}</span>
             </h1>
+            <span aria-hidden="true" className="h-[2px] w-12 rounded-full bg-[#E50914]" />
           </div>
 
           <div className="flex min-w-0 items-center justify-end gap-3">
@@ -426,9 +433,9 @@ export function TvLobbyScreen({
               <button
                 type="button"
                 onClick={() => setIsOptionsOpen(true)}
-                className="font-arcade inline-flex min-h-[44px] h-11 shrink-0 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 text-sm tracking-wider text-white uppercase transition-colors hover:bg-white/12 cursor-pointer"
+                className="inline-flex min-h-[44px] h-11 shrink-0 items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-4 text-xs sm:text-sm font-semibold tracking-wider text-white uppercase transition-colors hover:bg-white/[0.16] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
-                <SlidersHorizontal className="h-4 w-4 shrink-0 text-[#FBBF24]" aria-hidden="true" />
+                <SlidersHorizontal className="h-4 w-4 shrink-0 text-white/80" aria-hidden="true" />
                 <span>OPTIONEN</span>
               </button>
             )}
@@ -477,10 +484,10 @@ export function TvLobbyScreen({
                 </div>
 
                 <div className="flex flex-col items-center gap-1.5">
-                  <span className="font-arcade text-xs lg:text-sm tracking-[0.24em] text-[#94A3B8] uppercase">
+                  <span className="text-xs lg:text-sm font-semibold tracking-[0.24em] text-white/55 uppercase">
                     RAUMCODE
                   </span>
-                  <span className="font-arcade border-b-2 border-[#F59E0B] px-4 pb-1 text-4xl lg:text-5xl tracking-[0.24em] pl-[calc(1rem+0.24em)] text-[#FDE68A] uppercase tabular-nums">
+                  <span className="font-arcade border-b-2 border-[#E50914] px-4 pb-1 text-4xl lg:text-5xl tracking-[0.24em] pl-[calc(1rem+0.24em)] text-white uppercase tabular-nums">
                     {currentLobby.code}
                   </span>
                 </div>

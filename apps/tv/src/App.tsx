@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useState, useEffect, useRef } from 'react';
 import type { Lobby, NavSection } from '@projektbox/shared/types';
 import {
+  CinemaHeroAndShelf,
+  CinemaTopBar,
   GAMES,
   IslandBackground,
   SettingsSheet,
@@ -18,8 +20,6 @@ import {
   type Game,
   type RecentGameEntry,
 } from '@projektbox/ui';
-import { TvHeader } from './components/TvHeader';
-import { TvGalleryLayout } from './components/TvGalleryLayout';
 import { TvLobbyScreen } from './components/TvLobbyScreen';
 import { useTvRemoteNavigation } from './utils/tvNavigation';
 
@@ -325,7 +325,7 @@ export function App() {
   return (
     <div
       data-tv-app="true"
-      className="relative flex h-full min-h-lvh w-full flex-col overflow-hidden bg-[#0B1120] text-white select-none"
+      className="relative flex h-full min-h-lvh w-full flex-col overflow-hidden bg-[#090A0F] text-white select-none"
     >
       {showSplash && (
         <SplashScreen
@@ -344,7 +344,8 @@ export function App() {
             hasActiveOverlay ? 'pointer-events-none' : ''
           }`}
         >
-          <TvHeader
+          <CinemaTopBar
+            mode="tv"
             hasActiveLobby={Boolean(activeLobby)}
             onOpenSimulation={() => {
               captureFocusBeforeOverlay();
@@ -365,16 +366,25 @@ export function App() {
           />
 
           <main className="relative flex flex-1 min-h-0 w-full flex-col">
-            <TvGalleryLayout
+            <CinemaHeroAndShelf
+              mode="tv"
               games={games}
+              allGamesCount={GAMES.length}
               favoriteIds={favoriteIds}
               activeSection={activeSection}
               searchQuery={searchQuery}
               filterCounts={filterCounts}
-              onLaunchTvGame={handleLaunchTvGame}
+              onPlayGame={(game) => void handleLaunchTvGame(game)}
+              onPlayBots={(game) => {
+                void handleStartSimulation(game, true, Math.max(2, game.minPlayers));
+              }}
               onToggleFavorite={handleToggleFavorite}
               onSelectSection={setActiveSection}
               onSearchChange={setSearchQuery}
+              onResetFilters={() => {
+                setActiveSection('all');
+                setSearchQuery('');
+              }}
             />
           </main>
         </div>

@@ -5,54 +5,13 @@ interface SplashScreenProps {
   onPrepareExit?: () => void;
 }
 
-const BOOT_DURATION_MS = 1100;
-const BOOT_REDUCED_MS = 400;
-const FADE_OUT_MS = 240;
-const FADE_OUT_REDUCED_MS = 120;
-const PREPARE_EXIT_BEFORE_MS = 260;
-const PREPARE_EXIT_REDUCED_BEFORE_MS = 140;
-const FONTS_WAIT_MAX_MS = 150;
-
-function ConsoleEmblem() {
-  return (
-    <div className="relative flex h-16 w-16 sm:h-20 sm:w-20 landscape:h-14 landscape:w-14 items-center justify-center rounded-2xl border border-white/15 bg-[#111A2E]/90 shadow-[0_18px_48px_rgba(2,6,23,0.65),0_0_40px_rgba(245,158,11,0.14)]">
-      <svg
-        viewBox="0 0 64 64"
-        className="h-9 w-9 sm:h-11 sm:w-11 landscape:h-8 landscape:w-8"
-        fill="none"
-        aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id="pbConsoleCore" x1="12" y1="10" x2="52" y2="54" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#FDE68A" />
-            <stop offset="50%" stopColor="#F59E0B" />
-            <stop offset="100%" stopColor="#EA580C" />
-          </linearGradient>
-        </defs>
-        <rect
-          x="10"
-          y="14"
-          width="44"
-          height="36"
-          rx="10"
-          fill="#0B1120"
-          stroke="url(#pbConsoleCore)"
-          strokeWidth="2.5"
-        />
-        <path
-          d="M22 27 V37 M17 32 H27"
-          stroke="#F8FAFC"
-          strokeWidth="2.8"
-          strokeLinecap="round"
-        />
-        <circle cx="43" cy="28" r="2.6" fill="#FBBF24" />
-        <circle cx="43" cy="36" r="2.6" fill="#38BDF8" />
-        <circle cx="38" cy="32" r="2.4" fill="#10B981" />
-        <circle cx="48" cy="32" r="2.4" fill="#F472B6" />
-      </svg>
-    </div>
-  );
-}
+const BOOT_DURATION_MS = 520;
+const BOOT_REDUCED_MS = 180;
+const FADE_OUT_MS = 200;
+const FADE_OUT_REDUCED_MS = 100;
+const PREPARE_EXIT_BEFORE_MS = 160;
+const PREPARE_EXIT_REDUCED_BEFORE_MS = 60;
+const FONTS_WAIT_MAX_MS = 100;
 
 export function SplashScreen({ onFinish, onPrepareExit }: SplashScreenProps) {
   const [isStageReady, setIsStageReady] = useState(false);
@@ -164,7 +123,7 @@ export function SplashScreen({ onFinish, onPrepareExit }: SplashScreenProps) {
     };
   }, []);
 
-  // Konsolen-Boot-Timeline (~1100 ms regulär, ~400 ms bei reduzierter Bewegung)
+  // Ultra-schneller Cinema-Boot (~520 ms regulär, ~180 ms bei reduzierter Bewegung)
   useEffect(() => {
     if (!isStageReady || finishedRef.current) return;
 
@@ -172,7 +131,7 @@ export function SplashScreen({ onFinish, onPrepareExit }: SplashScreenProps) {
     const prepareBefore = prefersReducedMotion
       ? PREPARE_EXIT_REDUCED_BEFORE_MS
       : PREPARE_EXIT_BEFORE_MS;
-    const prepareAt = Math.max(80, totalDuration - prepareBefore);
+    const prepareAt = Math.max(40, totalDuration - prepareBefore);
 
     let progressRaf = 0;
     const startTime = performance.now();
@@ -185,7 +144,7 @@ export function SplashScreen({ onFinish, onPrepareExit }: SplashScreenProps) {
       const tick = (now: number) => {
         if (finishedRef.current) return;
         const ratio = Math.min(1, (now - startTime) / totalDuration);
-        const eased = 1 - Math.pow(1 - ratio, 2.4);
+        const eased = 1 - Math.pow(1 - ratio, 2.6);
         if (fillRef.current) {
           fillRef.current.style.transform = `scaleX(${eased})`;
         }
@@ -237,10 +196,10 @@ export function SplashScreen({ onFinish, onPrepareExit }: SplashScreenProps) {
       role="status"
       aria-label="ProjektBox Konsole startet"
       onClick={triggerFadeOut}
-      className={`fixed inset-0 z-50 flex cursor-pointer flex-col items-center justify-center overflow-hidden bg-[#0B1120] text-white select-none pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[max(24px,env(safe-area-inset-left,0px))] pr-[max(24px,env(safe-area-inset-right,0px))] ${
+      className={`fixed inset-0 z-50 flex cursor-pointer flex-col items-center justify-center overflow-hidden bg-[#090A0F] text-white select-none pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[max(24px,env(safe-area-inset-left,0px))] pr-[max(24px,env(safe-area-inset-right,0px))] ${
         prefersReducedMotion
-          ? 'transition-opacity duration-150 ease-out'
-          : 'transition-[opacity,transform] duration-250 ease-out'
+          ? 'transition-opacity duration-100 ease-out'
+          : 'transition-[opacity,transform] duration-200 ease-out'
       } ${
         isFadingOut
           ? prefersReducedMotion
@@ -249,61 +208,56 @@ export function SplashScreen({ onFinish, onPrepareExit }: SplashScreenProps) {
           : 'opacity-100 scale-100'
       }`}
     >
-      {/* Warmes radiales Studio-Licht & sanfter Cobalt-Gegenschein */}
+      {/* Cinema-Rot Lichtschein & kühler Indigo-Gegenschein */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0">
         <div
           className="absolute inset-0"
           style={{
             background:
-              'radial-gradient(ellipse 65% 55% at 50% 46%, rgba(245, 158, 11, 0.13) 0%, rgba(245, 158, 11, 0.04) 42%, transparent 74%)',
+              'radial-gradient(ellipse 62% 48% at 50% 45%, rgba(229, 9, 20, 0.16) 0%, rgba(229, 9, 20, 0.045) 42%, transparent 74%)',
           }}
         />
         <div
           className="absolute inset-0"
           style={{
             background:
-              'radial-gradient(circle at 82% 82%, rgba(56, 189, 248, 0.08) 0%, transparent 55%)',
+              'radial-gradient(circle at 84% 84%, rgba(99, 102, 241, 0.08) 0%, transparent 56%)',
           }}
         />
       </div>
 
-      {/* Fokussiertes PROJEKT BOX Konsole-Emblem & ruhige Status-Linie */}
+      {/* Fokussierter Cinema-Schriftzug mit feinem rotem Lichtstreifen */}
       <div
-        className={`relative z-10 flex flex-col items-center gap-5 landscape:gap-3 text-center ${
+        className={`relative z-10 flex flex-col items-center gap-4 landscape:gap-2.5 text-center ${
           prefersReducedMotion
-            ? 'transition-opacity duration-150'
-            : 'transition-[opacity,transform] duration-300 ease-out'
+            ? 'transition-opacity duration-100'
+            : 'transition-[opacity,transform] duration-200 ease-out'
         } ${
           isStageReady
             ? 'opacity-100 translate-y-0'
             : prefersReducedMotion
               ? 'opacity-0'
-              : 'opacity-0 translate-y-2'
+              : 'opacity-0 translate-y-1.5'
         }`}
       >
-        <ConsoleEmblem />
+        <h1 className="font-arcade text-4xl sm:text-6xl md:text-7xl landscape:text-4xl leading-none tracking-[0.08em] text-white uppercase">
+          PROJEKT <span className="text-[#E50914]">BOX</span>
+        </h1>
 
-        <div className="flex flex-col items-center gap-1.5">
-          <span className="font-arcade text-[10px] sm:text-xs tracking-[0.28em] text-slate-400 uppercase">
-            PARTY-KONSOLE
-          </span>
-          <h1 className="font-arcade text-4xl sm:text-5xl md:text-6xl landscape:text-3xl leading-none tracking-[0.08em] text-white uppercase">
-            PROJEKT <span className="text-[#FBBF24]">BOX</span>
-          </h1>
-        </div>
-
-        <div className="mt-1 flex w-48 sm:w-64 flex-col items-center gap-2.5">
+        <div className="relative mt-1 flex w-52 sm:w-72 flex-col items-center gap-2.5">
           <div className="h-[3px] w-full overflow-hidden rounded-full bg-white/10">
             <div
               ref={fillRef}
               style={{
                 transform: prefersReducedMotion || isFadingOut ? 'scaleX(1)' : 'scaleX(0)',
-                background: 'linear-gradient(90deg, #F59E0B 0%, #FBBF24 65%, #38BDF8 100%)',
+                background:
+                  'linear-gradient(90deg, rgba(229, 9, 20, 0.5) 0%, #E50914 65%, #FF4D57 100%)',
+                boxShadow: '0 0 18px rgba(229, 9, 20, 0.7)',
               }}
               className="h-full w-full origin-left rounded-full will-change-transform"
             />
           </div>
-          <p className="text-xs sm:text-sm font-medium tracking-wide text-slate-300">
+          <p className="text-xs sm:text-sm font-medium tracking-wide text-white/60">
             Konsole startet…
           </p>
         </div>

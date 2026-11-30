@@ -3,6 +3,8 @@ import { Loader2 } from 'lucide-react';
 import type { Lobby, NavSection } from '@projektbox/shared/types';
 import {
   AvatarCustomizerModal,
+  CinemaHeroAndShelf,
+  CinemaTopBar,
   GAMES,
   IslandBackground,
   SettingsSheet,
@@ -22,8 +24,6 @@ import {
   type Game,
   type RecentGameEntry,
 } from '@projektbox/ui';
-import { MainMenuHeader } from './components/MainMenuHeader';
-import { OpenGalleryLayout } from './components/MainMenuLayouts';
 import { LobbyScreen } from './components/multiplayer/LobbyScreen';
 import { TvJoinModal } from './components/multiplayer/TvJoinModal';
 import { usePwaUpdate } from './utils/pwa';
@@ -457,7 +457,7 @@ export function App() {
   }, [hasActiveOverlay]);
 
   return (
-    <div className="relative flex h-dvh min-h-dvh w-full flex-col overflow-hidden bg-[#0B1120] text-white select-none">
+    <div className="relative flex h-dvh min-h-dvh w-full flex-col overflow-hidden bg-[#090A0F] text-white select-none">
       {showSplash && (
         <SplashScreen
           onPrepareExit={handleSplashPrepareExit}
@@ -468,18 +468,18 @@ export function App() {
       <IslandBackground />
 
       {isJoiningDeepLink && !multiplayerGame && (
-        <div className="fixed inset-0 min-h-dvh z-50 flex w-full flex-col items-center justify-center bg-[#0B1120]/90 backdrop-blur-md select-none p-6">
+        <div className="fixed inset-0 min-h-dvh z-50 flex w-full flex-col items-center justify-center bg-[#090A0F]/95 backdrop-blur-2xl select-none p-6">
           <div className="flex w-full max-w-sm flex-col items-center gap-5 text-center animate-fade-in">
-            <div className="border-b-2 border-[#F59E0B] px-3 pb-1">
+            <div className="border-b-2 border-[#E50914] px-3 pb-1">
               <span className="font-arcade text-2xl tracking-wider text-white uppercase">
-                TV <span className="text-[#FBBF24]">VERBINDEN</span>
+                TV <span className="text-[#E50914]">VERBINDEN</span>
               </span>
             </div>
-            <span className="font-arcade rounded-2xl border-2 border-[#F59E0B]/70 bg-[#F59E0B]/15 px-7 py-2 text-3xl tracking-[0.22em] text-[#FDE68A] uppercase">
+            <span className="font-arcade rounded-2xl border border-white/15 bg-white/[0.08] px-7 py-2 text-3xl tracking-[0.22em] text-white uppercase">
               {initialDeepLinkCode ?? '----'}
             </span>
-            <div className="flex items-center gap-2.5 text-[#CBD5E1]">
-              <Loader2 className="h-5 w-5 animate-spin text-[#FBBF24]" />
+            <div className="flex items-center gap-2.5 text-white/75">
+              <Loader2 className="h-5 w-5 animate-spin text-[#E50914]" />
               <span className="font-arcade text-xs sm:text-sm tracking-wider uppercase">
                 TRETE TV-LOBBY BEI...
               </span>
@@ -496,7 +496,8 @@ export function App() {
             hasActiveOverlay ? 'pointer-events-none' : ''
           }`}
         >
-          <MainMenuHeader
+          <CinemaTopBar
+            mode="smartphone"
             avatar={userProfile.avatar}
             playerName={userProfile.name}
             hasActiveLobby={Boolean(activeLobby)}
@@ -524,32 +525,31 @@ export function App() {
 
           <main className="tablet-main-area widescreen-main-area relative flex flex-1 min-h-0 w-full flex-col">
             <section aria-label="Spiele" className="flex flex-1 min-h-0 w-full flex-col">
-              <OpenGalleryLayout
+              <CinemaHeroAndShelf
+                mode="smartphone"
                 games={games}
+                allGamesCount={GAMES.length}
                 favoriteIds={favoriteIds}
                 activeSection={activeSection}
                 searchQuery={searchQuery}
                 filterCounts={filterCounts}
-                hasActiveLobby={Boolean(activeLobby)}
-                onOpenActiveLobby={handleOpenActiveLobby}
+                onPlayGame={(game) => handleLaunchGame(game, false)}
+                onPlayBots={(game) => {
+                  void handleStartSimulation(game, false, Math.max(1, game.minPlayers - 1));
+                }}
                 onOpenTvJoin={() => {
                   triggerHaptic();
                   setTvJoinError(null);
                   setShowTvJoinModal(true);
                 }}
-                onOpenSimulation={() => {
-                  triggerHaptic();
-                  setSimulationError(null);
-                  setShowSimulationModal(true);
-                }}
-                onSelectGame={(gameId) => {
-                  const found = games.find((g) => g.id === gameId);
-                  if (found) handleLaunchGame(found, false);
-                }}
-                onLaunchGame={handleLaunchGame}
                 onToggleFavorite={handleToggleFavorite}
                 onSelectSection={handleSelectSection}
                 onSearchChange={setSearchQuery}
+                onResetFilters={() => {
+                  triggerHaptic();
+                  setActiveSection('all');
+                  setSearchQuery('');
+                }}
               />
             </section>
           </main>

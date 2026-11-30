@@ -18,7 +18,7 @@ export interface LobbyPlayersGridProps {
 
 /**
  * Offenes, kartenfreies 4-Spalten-Raster für verbundene Lobby-Spieler
- * im #0B1120 Obsidian-Slate Open-Design.
+ * im #090A0F Cinema-Design.
  */
 export function LobbyPlayersGrid({
   players,
@@ -39,22 +39,22 @@ export function LobbyPlayersGrid({
     : 0;
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between px-1">
-        <span className="font-arcade text-xs sm:text-sm text-[#CBD5E1] uppercase tracking-wider">
+    <div className="flex flex-col gap-5">
+      <div className="flex items-center justify-between gap-2 px-1">
+        <span className="font-arcade text-xs sm:text-sm text-white/75 uppercase tracking-wider tabular-nums">
           VERBUNDENE SPIELER ({players.length}/{maxPlayers})
         </span>
-        <span className="font-arcade text-xs sm:text-sm text-[#34D399] uppercase tracking-wider tabular-nums">
+        <span className="font-arcade text-xs sm:text-sm text-emerald-400 uppercase tracking-wider tabular-nums">
           {readyCount}/{targetReadyTotal} BEREIT
         </span>
       </div>
 
       {players.length === 0 && missingPlayersCount === 0 ? (
-        <div className="py-8 text-center font-arcade text-sm text-[#94A3B8] uppercase">
+        <div className="py-8 text-center font-arcade text-sm text-white/50 uppercase">
           {emptyText}
         </div>
       ) : (
-        <div className="grid grid-cols-4 gap-x-3 gap-y-6 sm:gap-x-6 sm:gap-y-7 py-1">
+        <div className="grid grid-cols-4 gap-x-3 gap-y-6 sm:gap-x-6 sm:gap-y-7 p-1.5">
           {players.map((p, idx) => {
             const isMe = Boolean(currentUserId && p.id === currentUserId);
             const isInteractive = isMe && Boolean(onEditMe);
@@ -86,17 +86,17 @@ export function LobbyPlayersGrid({
                     : undefined
                 }
                 title={isInteractive ? 'Klicken, um Name und Avatar anzupassen' : undefined}
-                className={`flex flex-col items-center gap-2 text-center min-w-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#FBBF24] ${
+                className={`flex flex-col items-center gap-2 text-center min-w-0 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white ${
                   isInteractive ? 'cursor-pointer group' : ''
                 }`}
               >
                 <div
-                  className={`relative rounded-full transition-all duration-200 ${
+                  className={`relative rounded-full ring-2 ring-[#090A0F] transition-all duration-200 ${
                     isOffline
-                      ? 'opacity-40 grayscale ring-2 ring-white/10'
+                      ? 'opacity-40 grayscale shadow-[0_0_0_2px_rgba(255,255,255,0.12)]'
                       : p.isReady
-                        ? 'ring-[3px] ring-[#34D399] shadow-[0_0_16px_rgba(52,211,153,0.42)]'
-                        : 'opacity-65 ring-2 ring-white/15'
+                        ? 'shadow-[0_0_0_2px_#34D399,0_0_18px_rgba(52,211,153,0.38)]'
+                        : 'opacity-75 shadow-[0_0_0_2px_rgba(255,255,255,0.16)]'
                   } ${isInteractive ? 'group-hover:scale-105' : ''}`}
                 >
                   <Avatar config={p.avatar} size={avatarSize} />
@@ -104,7 +104,7 @@ export function LobbyPlayersGrid({
                   {p.isReady && !isOffline && (
                     <span
                       aria-hidden="true"
-                      className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-full bg-[#10B981] text-white ring-2 ring-[#0B1120]"
+                      className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 sm:h-6 sm:w-6 items-center justify-center rounded-full bg-emerald-500 text-white ring-2 ring-[#090A0F]"
                     >
                       <Check className="h-3 w-3 sm:h-3.5 sm:w-3.5 stroke-[3]" />
                     </span>
@@ -114,17 +114,17 @@ export function LobbyPlayersGrid({
                     <span
                       aria-hidden="true"
                       title="Host dieser Lobby"
-                      className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#F59E0B] text-[#0B1120] ring-2 ring-[#0B1120]"
+                      className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#E50914] text-white ring-2 ring-[#090A0F]"
                     >
                       <Crown className="h-3 w-3 fill-current" />
                     </span>
                   )}
                 </div>
 
-                <div className="flex w-full min-w-0 flex-col items-center gap-0.5">
+                <div className="flex w-full min-w-0 flex-col items-center gap-1">
                   <span
                     className={`font-arcade w-full truncate text-[11px] sm:text-xs uppercase tracking-wide ${
-                      isOffline ? 'text-[#94A3B8]' : p.isReady ? 'text-white' : 'text-white/75'
+                      isOffline ? 'text-white/45' : p.isReady ? 'text-white' : 'text-white/80'
                     }`}
                   >
                     {p.name}
@@ -132,21 +132,25 @@ export function LobbyPlayersGrid({
                   </span>
 
                   {isOffline ? (
-                    <span className="font-arcade inline-flex items-center gap-1 text-[9px] sm:text-[10px] tracking-wider text-[#94A3B8] uppercase">
+                    <span className="font-arcade inline-flex items-center gap-1 rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[9px] sm:text-[10px] tracking-wider text-white/50 uppercase">
                       <WifiOff className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
                       <span>OFFLINE</span>
                     </span>
                   ) : p.isHost ? (
-                    <span className="font-arcade inline-flex items-center gap-1 text-[9px] sm:text-[10px] tracking-wider text-[#FBBF24] uppercase">
-                      <Crown className="h-2.5 w-2.5 shrink-0 fill-current" aria-hidden="true" />
+                    <span className="font-arcade inline-flex items-center gap-1 rounded-full border border-[#E50914]/40 bg-[#E50914]/20 px-2.5 py-0.5 text-[9px] sm:text-[10px] tracking-wider text-white uppercase">
+                      <Crown className="h-2.5 w-2.5 shrink-0 fill-current text-[#E50914]" aria-hidden="true" />
                       <span>HOST</span>
                     </span>
                   ) : p.isReady ? (
-                    <span className="font-arcade inline-flex items-center gap-1 text-[9px] sm:text-[10px] tracking-wider text-[#34D399] uppercase">
+                    <span className="font-arcade inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/18 px-2.5 py-0.5 text-[9px] sm:text-[10px] tracking-wider text-emerald-300 uppercase">
                       <Check className="h-2.5 w-2.5 shrink-0 stroke-[3]" aria-hidden="true" />
                       <span>BEREIT</span>
                     </span>
-                  ) : null}
+                  ) : (
+                    <span className="font-arcade inline-flex items-center rounded-full bg-white/[0.07] px-2.5 py-0.5 text-[9px] sm:text-[10px] tracking-wider text-white/55 uppercase">
+                      WARTET
+                    </span>
+                  )}
                 </div>
 
                 {showTransferHost && (
@@ -157,9 +161,9 @@ export function LobbyPlayersGrid({
                       onTransferHost?.(p.id);
                     }}
                     aria-label={`HOST an ${p.name} übergeben`}
-                    className="font-arcade inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-lg border border-white/15 bg-white/[0.05] px-2.5 py-1 text-[10px] tracking-wider text-[#FDE68A] uppercase transition-colors hover:border-[#F59E0B]/60 hover:bg-[#F59E0B]/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24] active:scale-95 cursor-pointer"
+                    className="font-arcade inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 px-3.5 py-1 text-[10px] tracking-wider text-white uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-95 cursor-pointer"
                   >
-                    <Crown className="h-3 w-3 shrink-0 text-[#FBBF24]" aria-hidden="true" />
+                    <Crown className="h-3 w-3 shrink-0 text-[#E50914]" aria-hidden="true" />
                     <span>HOST</span>
                   </button>
                 )}
@@ -174,11 +178,11 @@ export function LobbyPlayersGrid({
             >
               <div
                 style={{ width: avatarSize, height: avatarSize }}
-                className="flex items-center justify-center rounded-full border-2 border-dashed border-white/25 bg-white/[0.03]"
+                className="flex items-center justify-center rounded-full border border-dashed border-white/20 bg-white/[0.03] ring-2 ring-[#090A0F]"
               >
-                <Loader2 className="h-5 w-5 animate-spin text-[#94A3B8]" />
+                <Loader2 className="h-5 w-5 animate-spin text-white/50" />
               </div>
-              <span className="font-arcade w-full truncate text-[10px] sm:text-xs text-[#94A3B8] uppercase">
+              <span className="font-arcade w-full truncate text-[10px] sm:text-xs text-white/45 uppercase">
                 FREI
               </span>
             </div>
