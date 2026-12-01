@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CameraOff, ZoomIn, ZoomOut } from 'lucide-react';
+import { CameraOff, Flashlight, RefreshCw, ZoomIn, ZoomOut } from 'lucide-react';
 import jsQR from 'jsqr';
-import { OpenButton, parseLobbyCode, triggerHapticFeedback } from '@projektbox/ui';
+import { parseLobbyCode, triggerHapticFeedback } from '@projektbox/ui';
+
+const CAMERA_CONSENT_KEY = 'projektbox_camera_granted';
 
 interface InlineQrScannerProps {
   onScanSuccess: (code: string) => void;
-  onSwitchToCodeEntry: () => void;
 }
 
 interface ZoomCapabilities {
@@ -15,10 +16,7 @@ interface ZoomCapabilities {
   supported: boolean;
 }
 
-export function InlineQrScanner({
-  onScanSuccess,
-  onSwitchToCodeEntry,
-}: InlineQrScannerProps) {
+export function InlineQrScanner({ onScanSuccess }: InlineQrScannerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -38,6 +36,9 @@ export function InlineQrScanner({
   const [isInitializing, setIsInitializing] = useState(true);
 
   const [zoom, setZoom] = useState(1);
+  const [torchSupported, setTorchSupported] = useState(false);
+  const [torchOn, setTorchOn] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
   const [zoomCaps, setZoomCaps] = useState<ZoomCapabilities>({
     min: 1,
     max: 3,
@@ -130,7 +131,7 @@ export function InlineQrScanner({
               ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
               const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
               const qrResult = jsQR(imgData.data, canvas.width, canvas.height, {
-                inversionAttempts: 'dontInvert',
+                inversionAttempts: 'attemptBoth',
               });
               if (qrResult && qrResult.data) {
                 detectedCode = parseLobbyCode(qrResult.data);
@@ -155,11 +156,38 @@ export function InlineQrScanner({
 
     async function startCamera() {
       try {
+        setErrorType('none');
+        setErrorMessage(null);
+        setIsInitializing(true);
+
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           setErrorType('unsupported');
           setErrorMessage('Dein Browser unterstützt keinen direkten Kamera-Zugriff.');
           setIsInitializing(false);
           return;
+        }
+
+        if (navigator.permissions?.query) {
+          try {
+            const perm = await navigator.permissions.query({
+              name: 'camera' as PermissionName,
+            });
+            if (perm.state === 'denied') {
+              try {
+                localStorage.removeItem(CAMERA_CONSENT_KEY);
+              } catch {
+                // ignore
+              }
+              setErrorType('permission_denied');
+              setErrorMessage(
+                'Kamera ist blockiert. Erlaube sie einmalig in den Browser-Einstellungen oder nutze unten den 4-stelligen Code.'
+              );
+              setIsInitializing(false);
+              return;
+            }
+          } catch {
+            // Safari wirft bei permissions.query('camera') ggf. TypeError -> normal mit getUserMedia fortfahren
+          }
         }
 
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -170,6 +198,12 @@ export function InlineQrScanner({
           },
           audio: false,
         });
+
+        try {
+          localStorage.setItem(CAMERA_CONSENT_KEY, 'true');
+        } catch {
+          // ignore
+        }
 
         if (!active) {
           stream.getTracks().forEach((t) => t.stop());
@@ -183,7 +217,11 @@ export function InlineQrScanner({
         if (videoTrack && typeof videoTrack.getCapabilities === 'function') {
           const caps = videoTrack.getCapabilities() as MediaTrackCapabilities & {
             zoom?: { min: number; max: number; step?: number };
+            torch?: boolean;
           };
+          if (caps?.torch) {
+            setTorchSupported(true);
+          }
           if (caps?.zoom && typeof caps.zoom.max === 'number' && caps.zoom.max > caps.zoom.min) {
             const minZ = Math.max(1, caps.zoom.min || 1);
             const maxZ = Math.min(5, caps.zoom.max);
@@ -234,7 +272,21 @@ export function InlineQrScanner({
       active = false;
       stopCamera();
     };
-  }, []);
+  }, [retryTick]);
+
+  const toggleTorch = async () => {
+    const track = videoTrackRef.current;
+    if (!track || !torchSupported) return;
+    const next = !torchOn;
+    try {
+      await track.applyConstraints({
+        advanced: [{ torch: next } as MediaTrackConstraintSet],
+      });
+      setTorchOn(next);
+    } catch {
+      // ignore if unsupported
+    }
+  };
 
   const getTouchDistance = (touches: React.TouchList) => {
     const t0 = touches[0];
@@ -268,26 +320,29 @@ export function InlineQrScanner({
 
   if (errorType !== 'none') {
     return (
-      <div className="flex w-full max-w-sm flex-col items-center gap-4 text-center">
-        <CameraOff className="h-12 w-12 text-[#FDA4AF]" />
-        <p className="text-sm text-[#CBD5E1]">{errorMessage}</p>
-        <div className="w-full max-w-xs">
-          <OpenButton fullWidth size="lg" variant="primary" onClick={onSwitchToCodeEntry}>
-            CODE EINGEBEN
-          </OpenButton>
-        </div>
+      <div className="flex w-full max-w-sm flex-col items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-5 text-center">
+        <CameraOff className="h-9 w-9 text-[#FDA4AF]" />
+        <p className="text-xs sm:text-sm text-white/75 leading-relaxed">{errorMessage}</p>
+        <button
+          type="button"
+          onClick={() => setRetryTick((t) => t + 1)}
+          className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/15 bg-white/[0.09] px-4 text-xs font-semibold tracking-wider text-white uppercase transition-colors hover:bg-white/[0.17] cursor-pointer"
+        >
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>KAMERA ERNEUT STARTEN</span>
+        </button>
       </div>
     );
   }
 
   return (
-    <div className="flex w-full flex-col items-center gap-2 sm:gap-4 landscape:gap-2 text-center">
-      {/* Sucher mit Pinch-to-Zoom auf Smartphones */}
+    <div className="flex w-full flex-col items-center gap-2.5 text-center">
+      {/* Sucher mit Cinema-Klammern, Pinch-to-Zoom & optionaler Taschenlampe */}
       <div
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        className="qr-scanner-landscape relative w-full max-w-[min(280px,40dvh)] sm:max-w-[min(320px,42dvh)] aspect-square overflow-hidden rounded-2xl border border-white/20 bg-[#0F172A] shadow-[0_20px_50px_rgba(0,0,0,0.5)] flex items-center justify-center touch-none"
+        className="qr-scanner-landscape relative w-full max-w-[min(240px,34dvh)] sm:max-w-[min(270px,36dvh)] aspect-square overflow-hidden rounded-2xl border border-white/15 bg-[#090A0F] shadow-[0_20px_50px_rgba(0,0,0,0.55)] flex items-center justify-center touch-none"
       >
         <video
           ref={videoRef}
@@ -297,31 +352,50 @@ export function InlineQrScanner({
           playsInline
         />
 
-        <div className="relative z-10 w-[62%] h-[62%] rounded-xl border-2 border-[#F59E0B] pointer-events-none flex items-center justify-center">
+        <div className="relative z-10 w-[64%] h-[64%] pointer-events-none flex items-center justify-center">
+          <span aria-hidden="true" className="absolute top-0 left-0 h-6 w-6 rounded-tl-lg border-t-[3px] border-l-[3px] border-[#E50914]" />
+          <span aria-hidden="true" className="absolute top-0 right-0 h-6 w-6 rounded-tr-lg border-t-[3px] border-r-[3px] border-[#E50914]" />
+          <span aria-hidden="true" className="absolute bottom-0 left-0 h-6 w-6 rounded-bl-lg border-b-[3px] border-l-[3px] border-[#E50914]" />
+          <span aria-hidden="true" className="absolute bottom-0 right-0 h-6 w-6 rounded-br-lg border-b-[3px] border-r-[3px] border-[#E50914]" />
           {hasScanned && (
-            <span className="font-arcade rounded-lg border border-[#34D399]/60 bg-[#10B981] px-4 py-1.5 text-sm text-white uppercase">
+            <span className="font-arcade rounded-full bg-emerald-500 px-4 py-1.5 text-xs text-white uppercase shadow-lg">
               GEFUNDEN!
             </span>
           )}
         </div>
 
+        {torchSupported && !isInitializing && (
+          <button
+            type="button"
+            onClick={() => void toggleTorch()}
+            aria-label={torchOn ? 'Taschenlampe ausschalten' : 'Taschenlampe einschalten'}
+            className={`absolute right-2.5 bottom-2.5 z-20 flex h-10 w-10 items-center justify-center rounded-full border transition-colors cursor-pointer ${
+              torchOn
+                ? 'border-[#E50914] bg-[#E50914] text-white'
+                : 'border-white/20 bg-[#090A0F]/75 text-white/85 hover:bg-[#090A0F]'
+            }`}
+          >
+            <Flashlight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
+
         {isInitializing && (
-          <div className="font-arcade absolute inset-0 bg-[#0F172A]/85 flex items-center justify-center text-sm text-white uppercase">
+          <div className="font-arcade absolute inset-0 bg-[#090A0F]/85 flex items-center justify-center text-xs text-white/80 uppercase tracking-wider">
             KAMERA STARTET...
           </div>
         )}
       </div>
 
-      {/* Smartphone Zoom-Steuerung (Hardware-Zoom oder digitaler Fallback) */}
-      <div className="flex w-full max-w-[300px] items-center gap-2.5 px-1">
+      {/* Kompakter Zoom-Regler */}
+      <div className="flex w-full max-w-[260px] items-center gap-2 px-1">
         <button
           type="button"
           onClick={() => void applyZoom(zoom - 0.25)}
           disabled={zoom <= zoomCaps.min}
           aria-label="Herauszoomen"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-white/[0.05] text-white/85 hover:bg-white/15 disabled:opacity-35 cursor-pointer active:scale-95"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.07] text-white/85 hover:bg-white/15 disabled:opacity-35 cursor-pointer active:scale-95"
         >
-          <ZoomOut className="h-4 w-4" />
+          <ZoomOut className="h-3.5 w-3.5" />
         </button>
 
         <input
@@ -332,7 +406,7 @@ export function InlineQrScanner({
           value={zoom}
           onChange={(e) => void applyZoom(parseFloat(e.target.value))}
           aria-label="Kamera-Zoom"
-          className="h-1.5 flex-1 cursor-pointer accent-[#F59E0B]"
+          className="h-1.5 flex-1 cursor-pointer accent-[#E50914]"
         />
 
         <button
@@ -340,25 +414,14 @@ export function InlineQrScanner({
           onClick={() => void applyZoom(zoom + 0.25)}
           disabled={zoom >= zoomCaps.max}
           aria-label="Hereinzoomen"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-white/[0.05] text-white/85 hover:bg-white/15 disabled:opacity-35 cursor-pointer active:scale-95"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.07] text-white/85 hover:bg-white/15 disabled:opacity-35 cursor-pointer active:scale-95"
         >
-          <ZoomIn className="h-4 w-4" />
+          <ZoomIn className="h-3.5 w-3.5" />
         </button>
 
-        <span className="font-arcade w-10 text-right text-[11px] text-[#FDE68A] tabular-nums">
+        <span className="font-arcade w-9 text-right text-[11px] text-white/65 tabular-nums">
           {zoom.toFixed(1)}×
         </span>
-      </div>
-
-      <div className="w-full max-w-xs">
-        <OpenButton
-          fullWidth
-          size="md"
-          variant="outline-amber"
-          onClick={onSwitchToCodeEntry}
-        >
-          CODE EINGEBEN
-        </OpenButton>
       </div>
     </div>
   );
