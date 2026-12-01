@@ -62,3 +62,55 @@
     0 0 22px rgba(251, 191, 36, 0.38),
     0 14px 30px rgba(0, 0, 0, 0.48) !important;
 }
+
+@keyframes tv-qr-assemble {
+  0% {
+    opacity: 0;
+    transform: scale(0.76);
+    filter: blur(10px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.03);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes tv-qr-bracket {
+  0% {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes tv-scan-label {
+  0%, 35% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-tv-qr-assemble {
+  animation: tv-qr-assemble 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-tv-qr-bracket {
+  animation: tv-qr-bracket 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-tv-scan-label {
+  animation: tv-scan-label 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

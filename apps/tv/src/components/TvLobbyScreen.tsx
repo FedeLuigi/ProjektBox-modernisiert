@@ -428,6 +428,9 @@ export function TvLobbyScreen({
   const canManageLobbyControls = Boolean(
     currentLobby && currentLobby.status === 'waiting' && !currentLobby.isSimulated && !hasRemoteHost
   );
+  const isPairingOnly = Boolean(
+    currentLobby && !hasRemoteHost && activePlayers.length === 0 && !currentLobby.isSimulated
+  );
 
   return (
     <div
@@ -454,62 +457,78 @@ export function TvLobbyScreen({
           hasInnerModal ? 'pointer-events-none' : ''
         }`}
       >
-        {/* Einheitliche Cinema-Kopfzeile */}
-        <header className="relative flex w-full shrink-0 items-center justify-between gap-3 border-b border-white/10 pb-3.5">
-          <div className="flex shrink-0 items-center justify-start gap-2.5">
+        {/* Einheitliche Cinema-Kopfzeile (im Pairing-Modus minimal, sonst volle Stage-Bar) */}
+        {isPairingOnly ? (
+          <header className="relative flex w-full shrink-0 items-center justify-between gap-3 py-1">
+            <span className="font-arcade text-lg lg:text-2xl tracking-wider text-white uppercase select-none">
+              PROJEKT <span className="text-[#E50914]">BOX</span>
+            </span>
+
             <button
               type="button"
               onClick={handleBack}
-              className="inline-flex min-h-[44px] h-11 shrink-0 items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-3.5 lg:px-4 text-xs sm:text-sm font-semibold tracking-wider text-white uppercase transition-colors hover:bg-white/[0.16] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="inline-flex min-h-[44px] h-10 shrink-0 items-center gap-2 rounded-full border border-white/12 bg-white/[0.05] px-4 text-xs font-semibold tracking-wider text-white/65 uppercase transition-colors hover:bg-white/[0.12] hover:text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
-              <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>ZURÜCK</span>
+              <span>AM GERÄT SPIELEN</span>
             </button>
-
-            {currentLobby && (
+          </header>
+        ) : (
+          <header className="relative flex w-full shrink-0 items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+            <div className="flex shrink-0 items-center justify-start gap-2.5">
               <button
                 type="button"
-                onClick={() => void handleCloseLobby()}
-                className="inline-flex min-h-[44px] h-11 shrink-0 items-center gap-2 rounded-full border border-[#E50914]/45 bg-[#E50914]/15 px-3.5 lg:px-4 text-xs sm:text-sm font-semibold tracking-wider text-rose-200 uppercase transition-colors hover:bg-[#E50914]/28 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                onClick={handleBack}
+                className="inline-flex min-h-[44px] h-11 shrink-0 items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-3.5 lg:px-4 text-xs sm:text-sm font-semibold tracking-wider text-white uppercase transition-colors hover:bg-white/[0.16] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
-                <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline lg:hidden">SCHLIESSEN</span>
-                <span className="hidden lg:inline">LOBBY SCHLIESSEN</span>
+                <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>ZURÜCK</span>
               </button>
-            )}
-          </div>
 
-          <div className="flex min-w-0 flex-col items-center justify-center gap-1 px-2 text-center">
-            <h1
-              id={headingId}
-              className="font-arcade inline-flex max-w-full items-center gap-2 truncate text-lg lg:text-2xl tracking-wider text-white uppercase"
-            >
-              <Tv className="h-5 w-5 shrink-0 text-[#E50914]" aria-hidden="true" />
-              <span className="truncate">{activeGame.title}</span>
-            </h1>
-            <span aria-hidden="true" className="h-[2px] w-12 rounded-full bg-[#E50914]" />
-          </div>
+              {currentLobby && (
+                <button
+                  type="button"
+                  onClick={() => void handleCloseLobby()}
+                  className="inline-flex min-h-[44px] h-11 shrink-0 items-center gap-2 rounded-full border border-[#E50914]/45 bg-[#E50914]/15 px-3.5 lg:px-4 text-xs sm:text-sm font-semibold tracking-wider text-rose-200 uppercase transition-colors hover:bg-[#E50914]/28 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                >
+                  <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="hidden sm:inline lg:hidden">SCHLIESSEN</span>
+                  <span className="hidden lg:inline">LOBBY SCHLIESSEN</span>
+                </button>
+              )}
+            </div>
 
-          <div className="flex shrink-0 items-center justify-end gap-2.5">
-            <HeaderStatusOverlay
-              lobby={currentLobby}
-              currentUserId={currentUser.id}
-              message={errorMsg}
-              showWhenConnected
-              onExitExpired={() => void handleLeaveLobby()}
-            />
-            {currentLobby && (
-              <button
-                type="button"
-                onClick={() => setIsOptionsOpen(true)}
-                className="inline-flex min-h-[44px] h-11 shrink-0 items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-4 text-xs sm:text-sm font-semibold tracking-wider text-white uppercase transition-colors hover:bg-white/[0.16] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            <div className="flex min-w-0 flex-col items-center justify-center gap-1 px-2 text-center">
+              <h1
+                id={headingId}
+                className="font-arcade inline-flex max-w-full items-center gap-2 truncate text-lg lg:text-2xl tracking-wider text-white uppercase"
               >
-                <SlidersHorizontal className="h-4 w-4 shrink-0 text-white/80" aria-hidden="true" />
-                <span>OPTIONEN</span>
-              </button>
-            )}
-          </div>
-        </header>
+                <Tv className="h-5 w-5 shrink-0 text-[#E50914]" aria-hidden="true" />
+                <span className="truncate">{activeGame.title}</span>
+              </h1>
+              <span aria-hidden="true" className="h-[2px] w-12 rounded-full bg-[#E50914]" />
+            </div>
+
+            <div className="flex shrink-0 items-center justify-end gap-2.5">
+              <HeaderStatusOverlay
+                lobby={currentLobby}
+                currentUserId={currentUser.id}
+                message={errorMsg}
+                showWhenConnected
+                onExitExpired={() => void handleLeaveLobby()}
+              />
+              {currentLobby && (
+                <button
+                  type="button"
+                  onClick={() => setIsOptionsOpen(true)}
+                  className="inline-flex min-h-[44px] h-11 shrink-0 items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-4 text-xs sm:text-sm font-semibold tracking-wider text-white uppercase transition-colors hover:bg-white/[0.16] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                >
+                  <SlidersHorizontal className="h-4 w-4 shrink-0 text-white/80" aria-hidden="true" />
+                  <span>OPTIONEN</span>
+                </button>
+              )}
+            </div>
+          </header>
+        )}
 
         {/* Hauptbühne */}
         <main className="flex flex-1 min-h-0 w-full flex-col overflow-y-auto px-2 py-4 lg:py-6">
@@ -538,6 +557,36 @@ export function TvLobbyScreen({
                   </OpenButton>
                 </>
               )}
+            </div>
+          ) : isPairingOnly ? (
+            <div className="my-auto mx-auto flex flex-col items-center justify-center gap-7 text-center">
+              <div className="relative p-3 animate-tv-qr-bracket">
+                <span aria-hidden="true" className="absolute top-0 left-0 h-7 w-7 rounded-tl-xl border-t-[3px] border-l-[3px] border-[#E50914]" />
+                <span aria-hidden="true" className="absolute top-0 right-0 h-7 w-7 rounded-tr-xl border-t-[3px] border-r-[3px] border-[#E50914]" />
+                <span aria-hidden="true" className="absolute bottom-0 left-0 h-7 w-7 rounded-bl-xl border-b-[3px] border-l-[3px] border-[#E50914]" />
+                <span aria-hidden="true" className="absolute bottom-0 right-0 h-7 w-7 rounded-br-xl border-b-[3px] border-r-[3px] border-[#E50914]" />
+
+                <div className="animate-tv-qr-assemble rounded-2xl bg-white p-5 lg:p-6 shadow-[0_24px_70px_rgba(229,9,20,0.22)]">
+                  <canvas
+                    ref={qrCanvasRef}
+                    data-join-url={joinUrl}
+                    aria-label={`QR-Code zum Beitreten: ${joinUrl}`}
+                    className="block h-[clamp(220px,42vh,360px)] w-[clamp(220px,42vh,360px)]"
+                  />
+                </div>
+              </div>
+
+              <div className="animate-tv-scan-label flex flex-col items-center gap-2">
+                <h1
+                  id={headingId}
+                  className="font-arcade text-3xl sm:text-4xl lg:text-5xl tracking-[0.18em] text-white uppercase"
+                >
+                  SCANNE MICH
+                </h1>
+                <span className="font-arcade text-sm lg:text-base tracking-[0.3em] text-white/45 uppercase tabular-nums">
+                  {currentLobby.code}
+                </span>
+              </div>
             </div>
           ) : (
             <div className="my-auto mx-auto grid w-full max-w-6xl grid-cols-1 lg:grid-cols-2 items-center gap-10 lg:gap-16">
