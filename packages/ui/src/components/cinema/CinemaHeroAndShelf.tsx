@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { Bot, Clock, Heart, Play, QrCode, Search, Tv, Users, X } from 'lucide-react';
+import { Clock, Heart, Play, QrCode, Search, Tv, Users, X } from 'lucide-react';
 import type { NavSection } from '@projektbox/shared/types';
 import type { Game } from '../../data/games';
 import { GamePreviewArtwork } from '../GamePreviewArtwork';
@@ -15,7 +15,6 @@ export interface CinemaHeroAndShelfProps {
   selectedGameId?: string;
   onSelectGameId?: (gameId: string) => void;
   onPlayGame: (game: Game) => void;
-  onPlayBots?: (game: Game) => void;
   onOpenTvJoin?: () => void;
   onToggleFavorite: (gameId: string) => void;
   onSelectSection: (sec: NavSection) => void;
@@ -48,7 +47,6 @@ export function CinemaHeroAndShelf({
   selectedGameId,
   onSelectGameId,
   onPlayGame,
-  onPlayBots,
   onOpenTvJoin,
   onToggleFavorite,
   onSelectSection,
@@ -84,7 +82,7 @@ export function CinemaHeroAndShelf({
   const totalCountHint = allGamesCount ?? filterCounts.all;
 
   return (
-    <div className="mx-auto flex w-full max-w-[1600px] flex-1 min-h-0 flex-col gap-3 sm:gap-4 landscape:gap-2 px-[max(14px,env(safe-area-inset-left,0px))] pr-[max(14px,env(safe-area-inset-right,0px))] sm:px-6 lg:px-10 pb-[max(14px,env(safe-area-inset-bottom,0px))] landscape:pb-[max(8px,env(safe-area-inset-bottom,0px))]">
+    <div className="mx-auto flex w-full max-w-[1600px] flex-1 min-h-0 flex-col gap-2.5 sm:gap-4 landscape:gap-2 px-1 sm:px-2 lg:px-4 pb-2 landscape:pb-1">
       {/* 1. Filter-Tabs & kompakte Suche */}
       <div className="flex w-full shrink-0 flex-nowrap items-center justify-between gap-2 sm:gap-4">
         <nav
@@ -292,17 +290,6 @@ export function CinemaHeroAndShelf({
                   <Play className="h-4 w-4 shrink-0 fill-current" aria-hidden="true" />
                   <span>SPIELEN</span>
                 </button>
-
-                {onPlayBots && (
-                  <button
-                    type="button"
-                    onClick={() => onPlayBots(heroGame)}
-                    className="inline-flex min-h-[44px] lg:min-h-[48px] items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.09] px-4 sm:px-5 text-xs sm:text-sm lg:text-base font-semibold tracking-wide text-white uppercase transition-colors hover:bg-white/[0.17] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white cursor-pointer"
-                  >
-                    <Bot className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>MIT BOTS</span>
-                  </button>
-                )}
 
                 <button
                   type="button"

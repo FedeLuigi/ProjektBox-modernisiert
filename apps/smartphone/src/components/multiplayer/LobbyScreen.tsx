@@ -752,8 +752,8 @@ export function LobbyScreen({
                 <div className="lobby-landscape-right flex flex-col gap-4">{playersBlock}</div>
               </div>
 
-              {/* Fußzeile: + BOT, OPTIONEN & Primäraktion >= 48px, im Landscape rechts in der Daumenzone */}
-              <div className="lobby-landscape-footer flex w-full shrink-0 items-center justify-end gap-2 sm:gap-3 pt-1">
+              {/* Fußzeile: + BOT, OPTIONEN, WEITER ZU DEN SPIELEN (TV-Host) & Primäraktion >= 48px */}
+              <div className="lobby-landscape-footer flex w-full shrink-0 flex-wrap items-center justify-end gap-2 sm:gap-3 pt-1">
                 {canManageLobby && (
                   <OpenButton
                     size="lg"
@@ -787,7 +787,19 @@ export function LobbyScreen({
                   </OpenButton>
                 )}
 
-                <div className="flex-1 sm:flex-none sm:w-72 landscape:flex-none landscape:w-64">
+                {currentLobby.isTvMode && isHost && onMinimize && (
+                  <OpenButton
+                    size="lg"
+                    variant="secondary"
+                    onClick={handleBack}
+                    className="min-h-[48px] h-12 shrink-0 px-3.5 sm:px-4"
+                  >
+                    <Gamepad2 className="h-4 w-4 shrink-0 text-white/85" aria-hidden="true" />
+                    <span>ZU DEN SPIELEN</span>
+                  </OpenButton>
+                )}
+
+                <div className="flex-1 sm:flex-none sm:w-64 landscape:flex-none landscape:w-60">
                   {actionButton}
                 </div>
               </div>

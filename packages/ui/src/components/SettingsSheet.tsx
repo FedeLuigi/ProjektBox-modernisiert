@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { Download, RefreshCw, Vibrate, Volume2, VolumeX } from 'lucide-react';
+import { Bot, Download, RefreshCw, Vibrate, Volume2, VolumeX } from 'lucide-react';
 import { CinemaModalShell } from './cinema/CinemaModalShell';
 import { OpenButton } from './OpenSubpageUI';
 
@@ -10,6 +10,7 @@ interface SettingsSheetProps {
   onToggleSound: (enabled: boolean) => void;
   vibrationEnabled: boolean;
   onToggleVibration: (enabled: boolean) => void;
+  onOpenSimulation?: () => void;
   onInstall?: () => void;
   onApplyUpdate?: () => void;
 }
@@ -88,6 +89,7 @@ export function SettingsSheet({
   onToggleSound,
   vibrationEnabled,
   onToggleVibration,
+  onOpenSimulation,
   onInstall,
   onApplyUpdate,
 }: SettingsSheetProps) {
@@ -125,17 +127,31 @@ export function SettingsSheet({
           />
         </div>
 
-        {(onInstall || onApplyUpdate) && (
-          <div className="flex w-full max-w-md flex-col sm:flex-row items-stretch gap-3">
+        {(onOpenSimulation || onInstall || onApplyUpdate) && (
+          <div className="flex w-full flex-col sm:flex-row flex-wrap items-stretch gap-3">
+            {onOpenSimulation && (
+              <OpenButton
+                size="md"
+                variant="secondary"
+                onClick={() => {
+                  onClose();
+                  onOpenSimulation();
+                }}
+              >
+                <Bot className="h-4 w-4 shrink-0 text-sky-400" aria-hidden="true" />
+                <span>BOT-TESTDURCHLAUF STARTEN</span>
+              </OpenButton>
+            )}
+
             {onInstall && (
-              <OpenButton size="md" variant="secondary" fullWidth onClick={onInstall}>
+              <OpenButton size="md" variant="secondary" onClick={onInstall}>
                 <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>APP INSTALLIEREN</span>
               </OpenButton>
             )}
 
             {onApplyUpdate && (
-              <OpenButton size="md" variant="rose" fullWidth onClick={onApplyUpdate}>
+              <OpenButton size="md" variant="rose" onClick={onApplyUpdate}>
                 <RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>UPDATE VERFÜGBAR (NEU LADEN)</span>
               </OpenButton>

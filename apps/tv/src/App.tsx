@@ -357,11 +357,6 @@ export function App() {
           <CinemaTopBar
             mode="tv"
             hasActiveLobby={Boolean(activeLobby)}
-            onOpenSimulation={() => {
-              captureFocusBeforeOverlay();
-              setSimulationError(null);
-              setShowSimulationModal(true);
-            }}
             onOpenActiveLobby={() => {
               if (!activeLobby) return;
               captureFocusBeforeOverlay();
@@ -385,9 +380,6 @@ export function App() {
               searchQuery={searchQuery}
               filterCounts={filterCounts}
               onPlayGame={(game) => void handleLaunchTvGame(game)}
-              onPlayBots={(game) => {
-                void handleStartSimulation(game, true, Math.max(2, game.minPlayers));
-              }}
               onToggleFavorite={handleToggleFavorite}
               onSelectSection={setActiveSection}
               onSearchChange={setSearchQuery}
@@ -454,6 +446,11 @@ export function App() {
           } catch {
             // ignore
           }
+        }}
+        onOpenSimulation={() => {
+          captureFocusBeforeOverlay();
+          setSimulationError(null);
+          setShowSimulationModal(true);
         }}
       />
     </div>

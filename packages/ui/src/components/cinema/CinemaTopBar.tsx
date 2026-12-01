@@ -1,4 +1,4 @@
-import { Bot, QrCode, Settings, Tv, User } from 'lucide-react';
+import { QrCode, Settings, Tv, User } from 'lucide-react';
 import { Avatar, type AvatarConfig } from '../Avatar';
 
 export interface CinemaTopBarProps {
@@ -10,7 +10,6 @@ export interface CinemaTopBarProps {
   onOpenProfile?: () => void;
   onOpenActiveLobby?: () => void;
   onOpenTvJoin?: () => void;
-  onOpenSimulation?: () => void;
   onOpenSettings: () => void;
 }
 
@@ -30,14 +29,13 @@ export function CinemaTopBar({
   onOpenProfile,
   onOpenActiveLobby,
   onOpenTvJoin,
-  onOpenSimulation,
   onOpenSettings,
 }: CinemaTopBarProps) {
   return (
-    <div className="mx-auto w-full max-w-[1600px] shrink-0 pt-[max(10px,env(safe-area-inset-top,0px))] pb-1.5 sm:pb-2 pl-[max(14px,env(safe-area-inset-left,0px))] pr-[max(14px,env(safe-area-inset-right,0px))] sm:pl-[max(24px,env(safe-area-inset-left,0px))] sm:pr-[max(24px,env(safe-area-inset-right,0px))] lg:pl-[max(40px,env(safe-area-inset-left,0px))] lg:pr-[max(40px,env(safe-area-inset-right,0px))]">
-      <header className="relative z-30 flex w-full flex-nowrap items-center justify-between gap-2 sm:gap-4 py-1">
-        {/* Linke Seite: Brand + TV-Chip (TV) oder Profil-Chip (Smartphone) */}
-        <div className="flex min-w-0 flex-nowrap items-center gap-2.5 sm:gap-3.5">
+    <div className="mx-auto w-full max-w-[1600px] shrink-0 pt-0.5 pb-1.5 px-1 sm:px-2 lg:px-4">
+      <header className="relative z-30 flex w-full flex-nowrap items-center justify-between gap-2 sm:gap-4 py-0.5">
+        {/* Linke Seite: Brand + TV-Chip (TV) oder reiner Avatar-Kreis (Smartphone) */}
+        <div className="flex min-w-0 flex-nowrap items-center gap-2 sm:gap-3">
           <span className="font-arcade shrink-0 text-lg sm:text-2xl lg:text-3xl tracking-wider text-white uppercase select-none">
             PROJEKT <span className="text-[#E50914]">BOX</span>
           </span>
@@ -53,18 +51,13 @@ export function CinemaTopBar({
                 type="button"
                 onClick={onOpenProfile}
                 aria-label={playerName ? `Profil anpassen: ${playerName}` : 'Profil & Avatar anpassen'}
-                className="inline-flex min-h-[44px] min-w-[44px] max-w-[150px] sm:max-w-[220px] shrink items-center gap-2 rounded-full border border-white/15 bg-white/[0.09] p-1.5 sm:pr-3.5 text-xs font-semibold text-white transition-colors hover:bg-white/[0.17] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white cursor-pointer"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.09] p-1 text-white transition-colors hover:bg-white/[0.17] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white cursor-pointer"
               >
                 {avatar ? (
-                  <Avatar config={avatar} size={30} className="shrink-0" />
+                  <Avatar config={avatar} size={34} className="shrink-0" />
                 ) : (
-                  <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-white/10 text-white">
+                  <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-white/10 text-white">
                     <User className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                )}
-                {playerName && (
-                  <span className="hidden min-[380px]:inline truncate text-xs sm:text-sm font-semibold text-white/95">
-                    {playerName}
                   </span>
                 )}
               </button>
@@ -97,18 +90,6 @@ export function CinemaTopBar({
             >
               <QrCode className="h-4 w-4 shrink-0 text-white/90" aria-hidden="true" />
               <span>MIT TV SPIELEN</span>
-            </button>
-          )}
-
-          {onOpenSimulation && (
-            <button
-              type="button"
-              onClick={onOpenSimulation}
-              aria-label="Mit Bots spielen"
-              className={`${FROSTED_PILL_BASE} inline-flex max-lg:min-w-[44px] max-lg:px-3`}
-            >
-              <Bot className="h-4 w-4 shrink-0 text-white/90" aria-hidden="true" />
-              <span className="hidden lg:inline">MIT BOTS</span>
             </button>
           )}
 

@@ -513,11 +513,6 @@ export function App() {
               triggerHaptic();
               setShowAvatarModal(true);
             }}
-            onOpenSimulation={() => {
-              triggerHaptic();
-              setSimulationError(null);
-              setShowSimulationModal(true);
-            }}
             onOpenTvJoin={() => {
               triggerHaptic();
               setTvJoinError(null);
@@ -562,10 +557,12 @@ export function App() {
                 activeSection={activeSection}
                 searchQuery={searchQuery}
                 filterCounts={filterCounts}
-                onPlayGame={(game) => handleLaunchGame(game, false)}
-                onPlayBots={(game) => {
-                  void handleStartSimulation(game, false, Math.max(1, game.minPlayers - 1));
+                onSelectGameId={(gameId) => {
+                  if (activeLobby?.isTvMode && activeLobby.hostId === userProfile.id) {
+                    socketService.sendTvBrowseSync(gameId, 'home');
+                  }
                 }}
+                onPlayGame={(game) => handleLaunchGame(game, false)}
                 onOpenTvJoin={() => {
                   triggerHaptic();
                   setTvJoinError(null);
@@ -635,6 +632,11 @@ export function App() {
         onToggleSound={handleToggleSound}
         vibrationEnabled={vibrationEnabled}
         onToggleVibration={handleToggleVibration}
+        onOpenSimulation={() => {
+          triggerHaptic();
+          setSimulationError(null);
+          setShowSimulationModal(true);
+        }}
         onInstall={deferredPrompt ? handleInstall : undefined}
         onApplyUpdate={hasUpdate ? applyUpdate : undefined}
       />
