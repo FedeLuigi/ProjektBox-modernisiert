@@ -105,10 +105,10 @@ export function CinemaTopBar({
               type="button"
               onClick={onOpenSimulation}
               aria-label="Mit Bots spielen"
-              className={`${FROSTED_PILL_BASE} inline-flex max-sm:min-w-[44px] max-sm:px-3`}
+              className={`${FROSTED_PILL_BASE} inline-flex max-lg:min-w-[44px] max-lg:px-3`}
             >
               <Bot className="h-4 w-4 shrink-0 text-white/90" aria-hidden="true" />
-              <span className="hidden sm:inline">MIT BOTS</span>
+              <span className="hidden lg:inline">MIT BOTS</span>
             </button>
           )}
 
@@ -116,14 +116,14 @@ export function CinemaTopBar({
             type="button"
             onClick={onOpenSettings}
             aria-label={hasAppUpdate ? 'Einstellungen (Update verfügbar)' : 'Einstellungen'}
-            className={`${FROSTED_PILL_BASE} relative inline-flex max-sm:min-w-[44px] max-sm:px-3`}
+            className={`${FROSTED_PILL_BASE} relative inline-flex max-lg:min-w-[44px] max-lg:px-3`}
           >
             <Settings className="h-4 w-4 shrink-0 text-white/90" aria-hidden="true" />
-            <span className="hidden sm:inline">EINSTELLUNGEN</span>
+            <span className="hidden lg:inline">EINSTELLUNGEN</span>
             {hasAppUpdate && (
               <span
                 aria-hidden="true"
-                className="absolute top-1.5 right-1.5 sm:static h-2 w-2 shrink-0 rounded-full bg-[#E50914] shadow-[0_0_8px_#E50914]"
+                className="absolute top-1.5 right-1.5 lg:static h-2 w-2 shrink-0 rounded-full bg-[#E50914] shadow-[0_0_8px_#E50914]"
               />
             )}
           </button>

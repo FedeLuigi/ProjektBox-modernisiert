@@ -131,6 +131,9 @@ export function LobbyScreen({
       setCurrentLobby((prev) => (prev ? { ...prev, ...updatedLobby } : updatedLobby));
       if (updatedLobby.status === 'in_progress' || updatedLobby.status === 'paused') {
         setIsInGame(true);
+      } else if (updatedLobby.status === 'waiting') {
+        setIsInGame(false);
+        setIsStarting(false);
       }
       if (message) setStatusMsg(message);
     });
@@ -139,6 +142,9 @@ export function LobbyScreen({
       setCurrentLobby(syncedLobby);
       if (syncedLobby.status === 'in_progress' || syncedLobby.status === 'paused') {
         setIsInGame(true);
+      } else if (syncedLobby.status === 'waiting') {
+        setIsInGame(false);
+        setIsStarting(false);
       }
     });
 

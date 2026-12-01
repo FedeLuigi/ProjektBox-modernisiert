@@ -611,6 +611,17 @@ export function TvGameView({
               >
                 ZURÜCK ZUM MENÜ
               </OpenButton>
+              {!lobby.isSimulated && (
+                <OpenButton
+                  fullWidth
+                  size="lg"
+                  variant="primary"
+                  onClick={() => void socketService.returnToLobby()}
+                >
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  <span>IN DIE LOBBY</span>
+                </OpenButton>
+              )}
               {lobby.isSimulated && (
                 <OpenButton
                   fullWidth

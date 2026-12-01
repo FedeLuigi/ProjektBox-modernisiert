@@ -170,6 +170,15 @@ export function MultiplayerGameView({
     }
   };
 
+  const handleReturnToLobby = async () => {
+    try {
+      await socketService.returnToLobby();
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Rückkehr in die Lobby fehlgeschlagen.');
+    }
+  };
+
+  const isHost = lobby.hostId === currentUser.id;
   const hasVotedRematch = lobby.rematchVotes.includes(currentUser.id);
 
   const isGameOver = gameState?.status === 'won' || gameState?.status === 'draw';
@@ -453,6 +462,17 @@ export function MultiplayerGameView({
                 >
                   ZURÜCK ZUM MENÜ
                 </OpenButton>
+                {!lobby.isSimulated && !lobby.isTvMode && isHost && (
+                  <OpenButton
+                    size="lg"
+                    variant="secondary"
+                    disabled={isConnectionBlocked}
+                    onClick={handleReturnToLobby}
+                    className="min-h-[48px] h-12 w-full sm:flex-1 landscape:flex-1"
+                  >
+                    IN DIE LOBBY
+                  </OpenButton>
+                )}
                 <OpenButton
                   fullWidth
                   size="lg"

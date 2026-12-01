@@ -142,6 +142,21 @@ export function TvJoinModal({
   const cleanCode = code.trim().toUpperCase();
   const isValidCode = cleanCode.length >= 4;
 
+  const handleCodeChange = (rawValue: string) => {
+    const trimmed = rawValue.trim();
+    const urlMatch = /[?&](?:join|code)=([A-Za-z0-9]{4,6})/i.exec(trimmed);
+    const extracted = urlMatch
+      ? urlMatch[1]
+      : trimmed.replace(/[^A-Za-z0-9]/g, '');
+    const normalized = extracted.toUpperCase().slice(0, 4);
+    setCode(normalized);
+
+    if (normalized.length === 4 && !isJoining) {
+      setJoiningCode(normalized);
+      void onJoin(normalized);
+    }
+  };
+
   const handleSubmitCode = (e: React.FormEvent) => {
     e.preventDefault();
     if (isValidCode && !isJoining) {
@@ -523,7 +538,7 @@ export function TvJoinModal({
                     autoComplete="off"
                     spellCheck={false}
                     value={code}
-                    onChange={(e) => setCode(e.target.value.toUpperCase())}
+                    onChange={(e) => handleCodeChange(e.target.value)}
                     className="absolute inset-0 h-full w-full opacity-0 cursor-text focus-visible:opacity-10"
                   />
                 </div>

@@ -124,6 +124,9 @@ export function TvLobbyScreen({
         setIsOptionsOpen(false);
         setIsGameSwitcherOpen(false);
         setIsInGame(true);
+      } else if (updatedLobby.status === 'waiting') {
+        setIsInGame(false);
+        setIsStarting(false);
       }
       if (message) setErrorMsg(message);
     });
@@ -133,6 +136,9 @@ export function TvLobbyScreen({
         setIsOptionsOpen(false);
         setIsGameSwitcherOpen(false);
         setIsInGame(true);
+      } else if (syncedLobby.status === 'waiting') {
+        setIsInGame(false);
+        setIsStarting(false);
       }
     });
     const unsubDiscon = socketService.onPlayerDisconnected(({ playerName }) => {
