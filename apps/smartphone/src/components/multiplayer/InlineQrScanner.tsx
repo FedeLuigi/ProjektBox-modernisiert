@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CameraOff, Flashlight, RefreshCw, ZoomIn, ZoomOut } from 'lucide-react';
+import { CameraOff, Flashlight, RefreshCw } from 'lucide-react';
 import jsQR from 'jsqr';
 import { parseLobbyCode, triggerHapticFeedback } from '@projektbox/ui';
 
@@ -335,14 +335,20 @@ export function InlineQrScanner({ onScanSuccess }: InlineQrScannerProps) {
     );
   }
 
+  const zoomProgress =
+    zoomCaps.max > zoomCaps.min
+      ? Math.min(1, Math.max(0, (zoom - zoomCaps.min) / (zoomCaps.max - zoomCaps.min)))
+      : 0;
+  const isZoomed = zoom > zoomCaps.min + 0.05;
+
   return (
-    <div className="flex w-full flex-col items-center gap-2.5 text-center">
-      {/* Sucher mit Cinema-Klammern, Pinch-to-Zoom & optionaler Taschenlampe */}
+    <div className="flex w-full flex-col items-center gap-2 text-center">
+      {/* Sucher mit 2-Finger-Pinch-to-Zoom & feinem Rand-Indikator */}
       <div
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        className="qr-scanner-landscape relative w-full max-w-[min(240px,34dvh)] sm:max-w-[min(270px,36dvh)] aspect-square overflow-hidden rounded-2xl border border-white/15 bg-[#090A0F] shadow-[0_20px_50px_rgba(0,0,0,0.55)] flex items-center justify-center touch-none"
+        className="qr-scanner-landscape relative w-full max-w-[min(250px,36dvh)] sm:max-w-[min(280px,38dvh)] aspect-square overflow-hidden rounded-2xl border border-white/15 bg-[#090A0F] shadow-[0_20px_50px_rgba(0,0,0,0.55)] flex items-center justify-center touch-none"
       >
         <video
           ref={videoRef}
@@ -364,6 +370,28 @@ export function InlineQrScanner({ onScanSuccess }: InlineQrScannerProps) {
           )}
         </div>
 
+        {/* Feiner vertikaler Zoom-Streifen am rechten Rand */}
+        {!isInitializing && (
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute right-2 top-1/2 z-20 -translate-y-1/2 flex flex-col items-center gap-1.5 transition-opacity duration-200 ${
+              isZoomed ? 'opacity-90' : 'opacity-35'
+            }`}
+          >
+            <div className="relative h-20 w-[3px] overflow-hidden rounded-full bg-white/25">
+              <div
+                style={{ height: `${Math.max(12, Math.round(zoomProgress * 100))}%` }}
+                className="absolute right-0 bottom-0 left-0 rounded-full bg-white transition-[height] duration-100"
+              />
+            </div>
+            {isZoomed && (
+              <span className="font-arcade rounded-full bg-[#090A0F]/75 px-1.5 py-0.5 text-[9px] text-white/90 tabular-nums">
+                {zoom.toFixed(1)}×
+              </span>
+            )}
+          </div>
+        )}
+
         {torchSupported && !isInitializing && (
           <button
             type="button"
@@ -384,44 +412,6 @@ export function InlineQrScanner({ onScanSuccess }: InlineQrScannerProps) {
             KAMERA STARTET...
           </div>
         )}
-      </div>
-
-      {/* Kompakter Zoom-Regler */}
-      <div className="flex w-full max-w-[260px] items-center gap-2 px-1">
-        <button
-          type="button"
-          onClick={() => void applyZoom(zoom - 0.25)}
-          disabled={zoom <= zoomCaps.min}
-          aria-label="Herauszoomen"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.07] text-white/85 hover:bg-white/15 disabled:opacity-35 cursor-pointer active:scale-95"
-        >
-          <ZoomOut className="h-3.5 w-3.5" />
-        </button>
-
-        <input
-          type="range"
-          min={zoomCaps.min}
-          max={zoomCaps.max}
-          step={zoomCaps.step}
-          value={zoom}
-          onChange={(e) => void applyZoom(parseFloat(e.target.value))}
-          aria-label="Kamera-Zoom"
-          className="h-1.5 flex-1 cursor-pointer accent-[#E50914]"
-        />
-
-        <button
-          type="button"
-          onClick={() => void applyZoom(zoom + 0.25)}
-          disabled={zoom >= zoomCaps.max}
-          aria-label="Hereinzoomen"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.07] text-white/85 hover:bg-white/15 disabled:opacity-35 cursor-pointer active:scale-95"
-        >
-          <ZoomIn className="h-3.5 w-3.5" />
-        </button>
-
-        <span className="font-arcade w-9 text-right text-[11px] text-white/65 tabular-nums">
-          {zoom.toFixed(1)}×
-        </span>
       </div>
     </div>
   );
