@@ -1150,7 +1150,7 @@ test('Stadt, Land, Fluss: Kategorien-Wertung (20/10/5/0), Stopp-Knopf, Veto-Abst
   });
   manager.toggleReady('p1_s');
   manager.toggleReady('p2_s');
-  const tvStarted = manager.startGame('tv_s');
+  const tvStarted = manager.startGame('p1_s');
   assert.equal(tvStarted.success, true);
   assert.equal(tvStarted.lobby?.isTvMode, true);
   assert.equal((tvStarted.lobby?.gameState as any)?.phase, 'writing');
@@ -1290,7 +1290,7 @@ test('Stadt, Land, Fluss: Eigene Wörter Option (An/Aus), reihum Kategorien-Wahl
   manager.toggleReady('slf_c_p1');
   manager.toggleReady('slf_c_p2');
 
-  const started = manager.startGame('slf_c_tv');
+  const started = manager.startGame('slf_c_p1');
   assert.equal(started.success, true);
   const gs1 = started.lobby!.gameState as any;
   assert.equal(gs1.customWordsEnabled, true);
@@ -1872,7 +1872,7 @@ test("Poker Texas Hold'em: Hand-Evaluator, Karten-Privatsphäre (TV/Gegner), Bli
   });
   manager.toggleReady('pk_a_sock');
   manager.toggleReady('pk_b_sock');
-  const started = manager.startGame('pk_tv_sock');
+  const started = manager.startGame('pk_a_sock');
   assert.equal(started.success, true);
 
   // Privatsphäre: Alice sieht nur ihre eigenen 2 Karten, Bob sieht nur seine, TV sieht KEINE, Deck fehlt überall!
@@ -2097,18 +2097,18 @@ test('Spielwechsel in bestehender Lobby behält Raumcode und alle verbundenen Mi
   assert.equal(joined.success, true);
   assert.equal(joined.lobby?.players.length, 2);
 
-  // Gast darf das Spiel nicht wechseln
-  const guestAttempt = manager.switchLobbyGame({
-    lobbyId,
-    playerId: 'u_guest_1',
-    gameId: 'roulette',
-  });
-  assert.equal(guestAttempt.success, false);
-
-  // Host wechselt Spiel -> Lobby bleibt mit demselben Code und allen Spielern bestehen
-  const switched = manager.switchLobbyGame({
+  // TV-Screen (ohne Host-Rolle nach Handy-Beitritt) darf das Spiel nicht wechseln
+  const tvAttempt = manager.switchLobbyGame({
     lobbyId,
     playerId: 'u_tv_host',
+    gameId: 'roulette',
+  });
+  assert.equal(tvAttempt.success, false);
+
+  // Smartphone-Host wechselt Spiel -> Lobby bleibt mit demselben Code und allen Spielern bestehen
+  const switched = manager.switchLobbyGame({
+    lobbyId,
+    playerId: 'u_guest_1',
     gameId: 'roulette',
     actionId: 'act_switch_roulette',
   });
@@ -2126,7 +2126,7 @@ test('Spielwechsel in bestehender Lobby behält Raumcode und alle verbundenen Mi
   // Idempotenz bei doppelter Action-ID
   const duplicateSwitch = manager.switchLobbyGame({
     lobbyId,
-    playerId: 'u_tv_host',
+    playerId: 'u_guest_1',
     gameId: 'texas-holdem',
     actionId: 'act_switch_roulette',
   });
@@ -2136,14 +2136,14 @@ test('Spielwechsel in bestehender Lobby behält Raumcode und alle verbundenen Mi
 
   // Spielstart funktioniert mit dem mitgenommenen Spieler im neuen Spiel
   manager.toggleReady('sock_guest_1');
-  const started = manager.startGame({ lobbyId, playerId: 'u_tv_host' });
+  const started = manager.startGame({ lobbyId, playerId: 'u_guest_1' });
   assert.equal(started.success, true);
   assert.equal(started.lobby?.gameId, 'roulette');
 
   // Im laufenden Spiel ist ein Spielwechsel blockiert
   const whilePlaying = manager.switchLobbyGame({
     lobbyId,
-    playerId: 'u_tv_host',
+    playerId: 'u_guest_1',
     gameId: 'stadt-land-fluss',
   });
   assert.equal(whilePlaying.success, false);
@@ -2151,7 +2151,7 @@ test('Spielwechsel in bestehender Lobby behält Raumcode und alle verbundenen Mi
   manager.clearAllTimers();
 });
 
-test('TV-Lobby Controller-Sperre: Smartphones dürfen weder Optionen ändern, Spiel wechseln noch starten', () => {
+test('TV-Lobby Smartphone-Host: Erstes Smartphone wird Host/Fernbedienung, zweites Smartphone ist Gast', () => {
   const manager = new LobbyManager();
   const created = manager.createLobby({
     gameId: 'draw-and-guess',
@@ -2176,54 +2176,52 @@ test('TV-Lobby Controller-Sperre: Smartphones dürfen weder Optionen ändern, Sp
   });
   assert.equal(p1.success, true);
   assert.equal(p2.success, true);
+  assert.equal(p2.lobby?.hostId, 'u_phone_1');
 
-  manager.toggleReady('sock_phone_1');
-  manager.toggleReady('sock_phone_2');
-
-  // Smartphone-Spieler darf in TV-Lobby keine Optionen ändern, kein Spiel wechseln und nicht starten
-  const phoneSettings = manager.updateSettings({
+  // Zweites Smartphone (Gast) darf weder Optionen ändern, Spiel wechseln noch starten
+  const guestSettings = manager.updateSettings({
     lobbyId,
-    playerId: 'u_phone_1',
+    playerId: 'u_phone_2',
     settings: { rounds: 8 },
   });
-  assert.equal(phoneSettings.success, false);
+  assert.equal(guestSettings.success, false);
 
-  const phoneSwitch = manager.switchLobbyGame({
+  const guestSwitch = manager.switchLobbyGame({
     lobbyId,
-    playerId: 'u_phone_1',
+    playerId: 'u_phone_2',
     gameId: 'roulette',
   });
-  assert.equal(phoneSwitch.success, false);
+  assert.equal(guestSwitch.success, false);
 
-  const phoneStart = manager.startGame({
+  const guestStart = manager.startGame({
+    lobbyId,
+    playerId: 'u_phone_2',
+  });
+  assert.equal(guestStart.success, false);
+
+  // Erstes Smartphone (Fernbedienung/Host) darf alles davon
+  const hostSettings = manager.updateSettings({
     lobbyId,
     playerId: 'u_phone_1',
-  });
-  assert.equal(phoneStart.success, false);
-
-  // TV-Screen darf alles davon
-  const tvSettings = manager.updateSettings({
-    lobbyId,
-    playerId: 'u_tv_ctrl',
     settings: { rounds: 5 },
   });
-  assert.equal(tvSettings.success, true);
-  assert.equal(tvSettings.lobby?.settings?.rounds, 5);
+  assert.equal(hostSettings.success, true);
+  assert.equal(hostSettings.lobby?.settings?.rounds, 5);
 
-  const tvSwitch = manager.switchLobbyGame({
+  const hostSwitch = manager.switchLobbyGame({
     lobbyId,
-    playerId: 'u_tv_ctrl',
+    playerId: 'u_phone_1',
     gameId: 'roulette',
   });
-  assert.equal(tvSwitch.success, true);
-  assert.equal(tvSwitch.lobby?.gameId, 'roulette');
+  assert.equal(hostSwitch.success, true);
+  assert.equal(hostSwitch.lobby?.gameId, 'roulette');
 
-  const tvStart = manager.startGame({
+  const hostStart = manager.startGame({
     lobbyId,
-    playerId: 'u_tv_ctrl',
+    playerId: 'u_phone_1',
   });
-  assert.equal(tvStart.success, true);
-  assert.equal(tvStart.lobby?.status, 'in_progress');
+  assert.equal(hostStart.success, true);
+  assert.equal(hostStart.lobby?.status, 'in_progress');
 
   manager.clearAllTimers();
 });
@@ -2262,7 +2260,7 @@ test('Zombie Arena 3D: Level- und Waffen-Progression sowie TV-Lobby-Abschluss', 
   });
   manager.toggleReady('sock_zp1');
 
-  const started = manager.startGame({ lobbyId, playerId: 'u_ztv' });
+  const started = manager.startGame({ lobbyId, playerId: 'u_zp1' });
   assert.equal(started.success, true);
   assert.equal((started.lobby?.gameState as any)?.gameId, 'zombie-survival');
 
@@ -2317,7 +2315,7 @@ test('Gold Miner: TV/Host-Autorisierung beim Spielende und Score-Berechnung', as
   });
   manager.toggleReady('s_gmp1');
 
-  const started = manager.startGame({ lobbyId, playerId: 'u_gmtv' });
+  const started = manager.startGame({ lobbyId, playerId: 'u_gmp1' });
   assert.equal(started.success, true);
   assert.equal((started.lobby?.gameState as any)?.gameId, 'gold-miner');
 
@@ -2509,20 +2507,20 @@ test('LobbyManager.setLobbyVisibility: Privat <-> Öffentlich, getPublicLobbies,
     socketId: 's_vis_phone',
   });
 
-  const phoneAttempt = manager.setLobbyVisibility({
-    lobbyId: tvLobbyId,
-    playerId: 'u_vis_phone',
-    isPrivate: false,
-  });
-  assert.equal(phoneAttempt.success, false);
-
-  const tvToggle = manager.setLobbyVisibility({
+  const tvAttempt = manager.setLobbyVisibility({
     lobbyId: tvLobbyId,
     playerId: 'u_vis_tv',
     isPrivate: false,
   });
-  assert.equal(tvToggle.success, true);
-  assert.equal(tvToggle.lobby?.isPrivate, false);
+  assert.equal(tvAttempt.success, false);
+
+  const phoneToggle = manager.setLobbyVisibility({
+    lobbyId: tvLobbyId,
+    playerId: 'u_vis_phone',
+    isPrivate: false,
+  });
+  assert.equal(phoneToggle.success, true);
+  assert.equal(phoneToggle.lobby?.isPrivate, false);
   assert.equal(manager.getPublicLobbies().some((l) => l.id === tvLobbyId), true);
 
   // Simulations-Lobby lehnt Sichtbarkeitswechsel ab
@@ -2687,7 +2685,7 @@ test('LobbyManager.transferHost: Sauberer Host-Wechsel sowie Ablehnung bei Bot, 
   );
   rawLobby.status = 'waiting';
 
-  // TV-Modus lehnt Host-Transfer ab
+  // TV-Screen (nicht Host nach Handy-Beitritt) darf Host nicht übertragen
   const tvCreated = manager.createLobby({
     gameId: 'roulette',
     isPrivate: true,
@@ -2700,12 +2698,26 @@ test('LobbyManager.transferHost: Sauberer Host-Wechsel sowie Ablehnung bei Bot, 
     userProfile: { id: 'u_th_phone', name: 'Phone', avatar: {} },
     socketId: 's_th_phone',
   });
+  manager.joinLobby({
+    lobbyIdOrCode: tvCreated.lobby!.id,
+    userProfile: { id: 'u_th_phone2', name: 'Phone 2', avatar: {} },
+    socketId: 's_th_phone2',
+  });
   const tvTransfer = manager.transferHost({
     lobbyId: tvCreated.lobby!.id,
     playerId: 'u_th_tv',
     targetPlayerId: 'u_th_phone',
   });
   assert.equal(tvTransfer.success, false);
+
+  // Smartphone-Host in TV-Lobby darf Host an zweites Smartphone übergeben
+  const phoneTransfer = manager.transferHost({
+    lobbyId: tvCreated.lobby!.id,
+    playerId: 'u_th_phone',
+    targetPlayerId: 'u_th_phone2',
+  });
+  assert.equal(phoneTransfer.success, true);
+  assert.equal(phoneTransfer.lobby?.hostId, 'u_th_phone2');
 
   // Simulations-Lobby lehnt Host-Transfer ab
   const sim = manager.createAndStartSimulatedLobby({

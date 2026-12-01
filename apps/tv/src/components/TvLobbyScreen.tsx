@@ -58,6 +58,7 @@ export function TvLobbyScreen({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
   const [isGameSwitcherOpen, setIsGameSwitcherOpen] = useState(false);
+  const [previewGameId, setPreviewGameId] = useState<string | null>(null);
   const [, setServerInfoTick] = useState(0);
 
   const headingId = useId();
@@ -155,6 +156,12 @@ export function TvLobbyScreen({
       onLobbyChange?.(null);
       onClose();
     });
+    const unsubBrowseSync = socketService.onTvBrowseSync(({ lobbyId, gameId }) => {
+      setPreviewGameId((prev) => {
+        if (currentLobby?.id && currentLobby.id !== lobbyId) return prev;
+        return gameId;
+      });
+    });
 
     return () => {
       unsubMeta();
@@ -165,6 +172,7 @@ export function TvLobbyScreen({
       unsubOffline();
       unsubExpired();
       unsubClosed();
+      unsubBrowseSync();
     };
   }, []);
 
@@ -384,7 +392,9 @@ export function TvLobbyScreen({
   };
 
   const activeGame =
-    (currentLobby?.gameId && GAMES.find((g) => g.id === currentLobby.gameId)) || game;
+    (previewGameId && GAMES.find((g) => g.id === previewGameId)) ||
+    (currentLobby?.gameId && GAMES.find((g) => g.id === currentLobby.gameId)) ||
+    game;
 
   if (isInGame && currentLobby) {
     const canMinimizeActiveGame =
@@ -404,6 +414,9 @@ export function TvLobbyScreen({
   const activePlayers = currentLobby
     ? currentLobby.players.filter((p) => !p.isTvScreen && p.connectionState !== 'offline')
     : [];
+  const humanPlayers = activePlayers.filter((p) => !p.isBot);
+  const remoteHostPlayer = humanPlayers.find((p) => p.isHost) || humanPlayers[0];
+  const hasRemoteHost = humanPlayers.length > 0;
   const minPlayers = currentLobby?.minPlayers ?? activeGame.minPlayers;
   const maxPlayers = currentLobby?.maxPlayers ?? activeGame.maxPlayers;
   const readyCount = activePlayers.filter((p) => p.isReady).length;
@@ -413,7 +426,7 @@ export function TvLobbyScreen({
     activePlayers.length <= maxPlayers;
 
   const canManageLobbyControls = Boolean(
-    currentLobby && currentLobby.status === 'waiting' && !currentLobby.isSimulated
+    currentLobby && currentLobby.status === 'waiting' && !currentLobby.isSimulated && !hasRemoteHost
   );
 
   return (
@@ -549,86 +562,131 @@ export function TvLobbyScreen({
                 </div>
               </div>
 
-              {/* Rechts: Offenes Spieler-Raster, Raumsteuerung & Spielstart */}
+              {/* Rechts: Pairing-Guide (solange kein Handy verbunden) oder Live-Spieler-Bühne */}
               <div className="flex flex-col gap-7">
-                <LobbyPlayersGrid
-                  players={activePlayers}
-                  maxPlayers={maxPlayers}
-                  minPlayers={minPlayers}
-                  readyCount={readyCount}
-                  avatarSize={68}
-                  canKickPlayers={canManageLobbyControls}
-                  onKickPlayer={(pid) => void handleKickPlayer(pid)}
-                />
-
-                <div className="flex flex-col gap-3.5 border-t border-white/12 pt-6">
-                  {canManageLobbyControls && (
-                    <div className="grid grid-cols-3 gap-2.5">
-                      <OpenButton
-                        size="lg"
-                        variant="secondary"
-                        disabled={isConnectionBlocked || isSwitchingGame}
-                        onClick={() => setIsGameSwitcherOpen(true)}
-                        className="h-12 text-xs lg:text-sm"
-                      >
-                        <Gamepad2 className="h-4 w-4 shrink-0 text-[#FBBF24]" aria-hidden="true" />
-                        <span>SPIEL</span>
-                      </OpenButton>
-
-                      <OpenButton
-                        size="lg"
-                        variant="secondary"
-                        disabled={isConnectionBlocked || isUpdatingBot || activePlayers.length >= maxPlayers}
-                        onClick={() => void handleAddBot()}
-                        className="h-12 text-xs lg:text-sm"
-                      >
-                        {isUpdatingBot ? (
-                          <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
-                        ) : (
-                          <Bot className="h-4 w-4 shrink-0 text-sky-400" aria-hidden="true" />
-                        )}
-                        <span>+ BOT</span>
-                      </OpenButton>
-
-                      <OpenButton
-                        size="lg"
-                        variant={currentLobby.isPrivate ? 'secondary' : 'outline-amber'}
-                        aria-pressed={!currentLobby.isPrivate}
-                        aria-label={
-                          currentLobby.isPrivate
-                            ? 'Raum-Sichtbarkeit: Privat. Aktivieren für Öffentlich'
-                            : 'Raum-Sichtbarkeit: Öffentlich. Aktivieren für Privat'
-                        }
-                        disabled={isConnectionBlocked || isUpdatingVisibility}
-                        onClick={() => void handleToggleVisibility()}
-                        className="h-12 text-xs lg:text-sm"
-                      >
-                        {isUpdatingVisibility ? (
-                          <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
-                        ) : currentLobby.isPrivate ? (
-                          <Lock className="h-4 w-4 shrink-0 text-[#94A3B8]" aria-hidden="true" />
-                        ) : (
-                          <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        )}
-                        <span>{currentLobby.isPrivate ? 'PRIVAT' : 'OFFEN'}</span>
-                      </OpenButton>
+                {!hasRemoteHost && activePlayers.length === 0 ? (
+                  <div className="flex flex-col gap-5 rounded-3xl border border-white/10 bg-white/[0.03] p-6 lg:p-8">
+                    <div className="flex items-center gap-2.5">
+                      <span className="h-2.5 w-2.5 rounded-full bg-[#E50914] animate-pulse" />
+                      <span className="font-arcade text-sm lg:text-base tracking-wider text-white uppercase">
+                        WARTE AUF HANDY-FERNBEDIENUNG
+                      </span>
                     </div>
-                  )}
+                    <ol className="flex flex-col gap-3.5 text-sm lg:text-base text-white/80">
+                      <li className="flex items-start gap-3">
+                        <span className="font-arcade flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-xs font-bold text-[#090A0F]">
+                          1
+                        </span>
+                        <span>QR-Code mit der Smartphone-Kamera scannen oder Code eingeben.</span>
+                      </li>
+                      <li className="flex items-start gap-3">
+                        <span className="font-arcade flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/15 text-xs font-bold text-white">
+                          2
+                        </span>
+                        <span>Das erste verbundene Handy wird automatisch Host &amp; Fernbedienung.</span>
+                      </li>
+                      <li className="flex items-start gap-3">
+                        <span className="font-arcade flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/15 text-xs font-bold text-white">
+                          3
+                        </span>
+                        <span>Spiel am Handy auswählen, Freunde einladen &amp; direkt starten.</span>
+                      </li>
+                    </ol>
+                  </div>
+                ) : (
+                  <LobbyPlayersGrid
+                    players={activePlayers}
+                    maxPlayers={maxPlayers}
+                    minPlayers={minPlayers}
+                    readyCount={readyCount}
+                    avatarSize={68}
+                    canKickPlayers={canManageLobbyControls}
+                    onKickPlayer={(pid) => void handleKickPlayer(pid)}
+                  />
+                )}
 
-                  <OpenButton
-                    fullWidth
-                    size="lg"
-                    variant="primary"
-                    data-tv-autofocus="true"
-                    disabled={!canStart || isStarting || isConnectionBlocked}
-                    onClick={() => void handleStartGame()}
-                    className="h-14 text-base lg:text-lg"
-                  >
-                    {activePlayers.length < minPlayers
-                      ? `WARTE AUF SPIELER (${activePlayers.length}/${minPlayers})`
-                      : 'SPIEL STARTEN'}
-                  </OpenButton>
-                </div>
+                {hasRemoteHost ? (
+                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-400/25 bg-emerald-500/10 px-4 py-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_#34D399]" />
+                      <span className="font-arcade truncate text-xs lg:text-sm tracking-wider text-emerald-200 uppercase">
+                        FERNBEDIENUNG: {remoteHostPlayer?.name || 'HANDY'}
+                      </span>
+                    </div>
+                    <span className="text-xs text-white/65 shrink-0">
+                      Steuerung über Smartphone aktiv
+                    </span>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-3.5 border-t border-white/12 pt-6">
+                    {canManageLobbyControls && (
+                      <div className="grid grid-cols-3 gap-2.5">
+                        <OpenButton
+                          size="lg"
+                          variant="secondary"
+                          disabled={isConnectionBlocked || isSwitchingGame}
+                          onClick={() => setIsGameSwitcherOpen(true)}
+                          className="h-12 text-xs lg:text-sm"
+                        >
+                          <Gamepad2 className="h-4 w-4 shrink-0 text-[#FBBF24]" aria-hidden="true" />
+                          <span>SPIEL</span>
+                        </OpenButton>
+
+                        <OpenButton
+                          size="lg"
+                          variant="secondary"
+                          disabled={isConnectionBlocked || isUpdatingBot || activePlayers.length >= maxPlayers}
+                          onClick={() => void handleAddBot()}
+                          className="h-12 text-xs lg:text-sm"
+                        >
+                          {isUpdatingBot ? (
+                            <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <Bot className="h-4 w-4 shrink-0 text-sky-400" aria-hidden="true" />
+                          )}
+                          <span>+ BOT</span>
+                        </OpenButton>
+
+                        <OpenButton
+                          size="lg"
+                          variant={currentLobby.isPrivate ? 'secondary' : 'outline-amber'}
+                          aria-pressed={!currentLobby.isPrivate}
+                          aria-label={
+                            currentLobby.isPrivate
+                              ? 'Raum-Sichtbarkeit: Privat. Aktivieren für Öffentlich'
+                              : 'Raum-Sichtbarkeit: Öffentlich. Aktivieren für Privat'
+                          }
+                          disabled={isConnectionBlocked || isUpdatingVisibility}
+                          onClick={() => void handleToggleVisibility()}
+                          className="h-12 text-xs lg:text-sm"
+                        >
+                          {isUpdatingVisibility ? (
+                            <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+                          ) : currentLobby.isPrivate ? (
+                            <Lock className="h-4 w-4 shrink-0 text-[#94A3B8]" aria-hidden="true" />
+                          ) : (
+                            <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />
+                          )}
+                          <span>{currentLobby.isPrivate ? 'PRIVAT' : 'OFFEN'}</span>
+                        </OpenButton>
+                      </div>
+                    )}
+
+                    <OpenButton
+                      fullWidth
+                      size="lg"
+                      variant="primary"
+                      data-tv-autofocus="true"
+                      disabled={!canStart || isStarting || isConnectionBlocked}
+                      onClick={() => void handleStartGame()}
+                      className="h-14 text-base lg:text-lg"
+                    >
+                      {activePlayers.length < minPlayers
+                        ? `WARTE AUF SPIELER (${activePlayers.length}/${minPlayers})`
+                        : 'SPIEL STARTEN'}
+                    </OpenButton>
+                  </div>
+                )}
               </div>
             </div>
           )}

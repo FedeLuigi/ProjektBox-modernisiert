@@ -26,6 +26,7 @@ import {
   LobbyUpdateSettingsSchema,
   LobbyAddBotSchema,
   LobbyCloseSchema,
+  TvBrowseSyncSchema,
   SessionPingSchema,
   ZombieInputSchema,
   ZombieStateSchema,
@@ -1652,6 +1653,24 @@ export function registerSocketHandlers(
         }
       }
     );
+
+    // 8h. Echtzeit-Vorschau / Menü-Sync vom Smartphone-Host zum TV-Display
+    socket.on(SOCKET_EVENTS.TV_BROWSE_SYNC, async (data: unknown) => {
+      if (socket.data.superseded || isSocketSessionRevoked(socket)) return;
+      if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.TV_BROWSE_SYNC))) return;
+      if (!isPayloadWithinLimit(data, EVENT_MAX_PAYLOAD_BYTES[SOCKET_EVENTS.TV_BROWSE_SYNC])) return;
+      const parsed = TvBrowseSyncSchema.safeParse(data);
+      if (!parsed.success) return;
+      const currentLobby = manager.getLobbyBySocket(socket.id);
+      const currentPlayer = manager.getPlayerBySocket(socket.id);
+      if (!currentLobby || !currentPlayer || !currentLobby.isTvMode) return;
+      if (currentLobby.hostId !== currentPlayer.id || currentPlayer.isTvScreen) return;
+      io.to(`lobby:${currentLobby.id}`).emit(SOCKET_EVENTS.TV_BROWSE_SYNC, {
+        lobbyId: currentLobby.id,
+        gameId: parsed.data.gameId,
+        view: parsed.data.view,
+      });
+    });
 
     // 9. Sicheres Wiederverbinden nach Disconnect / Reload / Tab-Wechsel
     socket.on(

@@ -30,6 +30,7 @@ export const EVENT_MAX_PAYLOAD_BYTES = {
   [SOCKET_EVENTS.LOBBY_REMOVE_BOT]: 512,
   [SOCKET_EVENTS.LOBBY_RETURN_TO_LOBBY]: 512,
   [SOCKET_EVENTS.LOBBY_UPDATE]: 4096,
+  [SOCKET_EVENTS.TV_BROWSE_SYNC]: 512,
   [SOCKET_EVENTS.GAME_MOVE]: 4096,
   [SOCKET_EVENTS.GAME_REMATCH]: 512,
   [SOCKET_EVENTS.DRAW_STROKES]: 24 * 1024,
@@ -191,6 +192,11 @@ export const LobbyUpdateSchema = z.object({
   isTvMode: z.boolean().optional(),
   settings: LobbyUpdateSettingsSchema.shape.settings.optional(),
   ...ActionMetaFields,
+});
+
+export const TvBrowseSyncSchema = z.object({
+  gameId: z.string().trim().min(1).max(64),
+  view: z.enum(['home', 'lobby']),
 });
 
 export const LobbyReconnectSchema = z.object({

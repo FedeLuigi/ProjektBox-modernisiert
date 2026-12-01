@@ -298,7 +298,7 @@ test('E2E TV + 2 Smartphones: Live-Synchronisation bei Roulette (Setzen, Verschi
       tvStateUpdates.push(payload);
     });
 
-    const started = await emitAck(tvSock, SOCKET_EVENTS.LOBBY_START, {});
+    const started = await emitAck(phone1Sock, SOCKET_EVENTS.LOBBY_START, {});
     assert.equal(started.success, true);
 
     // Beide Smartphones setzen parallel Chips -> TV empfängt beide in Echtzeit

@@ -424,7 +424,7 @@ export function LobbyScreen({
   const myPlayer = activePlayers.find((p) => p.id === currentUser.id) || myRawPlayer;
 
   const isHost = myPlayer?.isHost ?? false;
-  const isTvControlledGuest = Boolean(currentLobby?.isTvMode && !isTvScreenHost);
+  const isTvControlledGuest = Boolean(currentLobby?.isTvMode && !isHost && !isTvScreenHost);
   const isReady = myPlayer?.isReady ?? false;
 
   const minPlayers = currentLobby?.minPlayers ?? 2;
@@ -436,11 +436,10 @@ export function LobbyScreen({
     activePlayers.length >= minPlayers &&
     activePlayers.length <= maxPlayers;
 
-  const canStartGame = currentLobby?.isTvMode ? isTvScreenHost : isHost;
-  const canEditSettings = currentLobby?.isTvMode ? isTvScreenHost : isHost;
+  const canStartGame = isHost || isTvScreenHost;
+  const canEditSettings = isHost || isTvScreenHost;
   const canManageLobby = Boolean(
     currentLobby &&
-      !currentLobby.isTvMode &&
       isHost &&
       !currentLobby.isSimulated &&
       currentLobby.status === 'waiting'

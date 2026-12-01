@@ -462,7 +462,7 @@ export function MultiplayerGameView({
                 >
                   ZURÜCK ZUM MENÜ
                 </OpenButton>
-                {!lobby.isSimulated && !lobby.isTvMode && isHost && (
+                {!lobby.isSimulated && isHost && (
                   <OpenButton
                     size="lg"
                     variant="secondary"

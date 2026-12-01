@@ -1434,6 +1434,17 @@ class SocketService {
     return this.addSocketListener('lobby:expired', cb);
   }
 
+  public sendTvBrowseSync(gameId: string, view: 'home' | 'lobby'): void {
+    if (!this.socket?.connected || this.isActionBlocked()) return;
+    this.socket.emit('tv:browse-sync', { gameId, view });
+  }
+
+  public onTvBrowseSync(
+    cb: (data: { lobbyId: string; gameId: string; view: 'home' | 'lobby' }) => void
+  ): () => void {
+    return this.addSocketListener('tv:browse-sync', cb);
+  }
+
   public onLobbyClosed(
     cb: (data: {
       lobbyId: string;

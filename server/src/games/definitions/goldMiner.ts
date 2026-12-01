@@ -46,8 +46,10 @@ export const goldMinerGame: MultiplayerGameDefinition<
       return { valid: false, error: 'Das Spiel ist bereits beendet.', state };
     }
 
+    const hasTvScreen = players.some((p) => p.isTvScreen);
     const actor = players.find((p) => p.id === playerId);
-    if (actor && !actor.isHost) {
+    const isAuthorized = hasTvScreen ? Boolean(actor?.isTvScreen) : Boolean(actor?.isHost);
+    if (actor && !isAuthorized) {
       return {
         valid: false,
         error: 'Nur der TV-Screen oder Host darf das Match beenden.',

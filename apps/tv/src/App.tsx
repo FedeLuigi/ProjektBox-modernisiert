@@ -125,11 +125,15 @@ export function App() {
     if (hasRestoredRef.current) return;
     hasRestoredRef.current = true;
     void socketService.restoreSession().then((lobby) => {
-      if (!lobby) return;
-      const matched = GAMES.find((g) => g.id === lobby.gameId) || GAMES[0];
-      setActiveLobby(lobby);
-      setRestoredLobby(lobby);
-      setTvGame(matched);
+      if (lobby) {
+        const matched = GAMES.find((g) => g.id === lobby.gameId) || GAMES[0];
+        setActiveLobby(lobby);
+        setRestoredLobby(lobby);
+        setTvGame(matched);
+      } else {
+        // TV startet direkt im Pairing-Modus (QR + 4-Code), Handy übernimmt als Fernbedienung
+        setTvGame(GAMES[0]);
+      }
       setIsMenuPrepared(true);
       setShowSplash(false);
     });

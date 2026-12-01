@@ -823,13 +823,21 @@ export class LobbyManager {
     const nextColor = COLORS.find((c) => !usedColors.has(c)) || 'blue';
     const nextSymbol = SYMBOLS.find((s) => !usedSymbols.has(s)) || 'O';
 
+    const currentHost = lobby.players.find((p) => p.id === lobby.hostId);
+    const shouldClaimTvHost = Boolean(
+      lobby.isTvMode && (!currentHost || currentHost.isTvScreen)
+    );
+    if (shouldClaimTvHost && currentHost) {
+      currentHost.isHost = false;
+    }
+
     const newPlayer: Player = {
       id: params.userProfile.id,
       socketId: params.socketId,
       name: params.userProfile.name,
       avatar: params.userProfile.avatar,
-      isReady: false,
-      isHost: false,
+      isReady: shouldClaimTvHost,
+      isHost: shouldClaimTvHost,
       connected: true,
       connectionState: 'connected',
       eliminated: false,
@@ -837,6 +845,10 @@ export class LobbyManager {
       color: nextColor,
       symbol: nextSymbol,
     };
+
+    if (shouldClaimTvHost) {
+      lobby.hostId = newPlayer.id;
+    }
 
     lobby.players.push(newPlayer);
     lobby.stateVersion += 1;
@@ -908,9 +920,14 @@ export class LobbyManager {
 
   private isAuthorizedLobbyController(lobby: Lobby, playerId: string): boolean {
     if (lobby.hostId !== playerId) return false;
-    if (lobby.isTvMode) {
-      const controller = lobby.players.find((p) => p.id === playerId);
-      return Boolean(controller?.isTvScreen);
+    const controller = lobby.players.find((p) => p.id === playerId);
+    if (!controller) return false;
+    if (lobby.isTvMode && controller.isTvScreen) {
+      // TV-Screen darf nur noch steuern, solange noch kein Smartphone verbunden ist
+      const hasHumanSmartphone = lobby.players.some(
+        (p) => !p.isTvScreen && !p.isBot && p.connectionState !== 'offline'
+      );
+      return !hasHumanSmartphone;
     }
     return true;
   }
@@ -1152,9 +1169,6 @@ export class LobbyManager {
   } {
     const lobby = this.lobbies.get(params.lobbyId);
     if (!lobby) return { success: false, error: 'Lobby nicht gefunden.' };
-    if (lobby.isTvMode) {
-      return { success: false, error: 'In einer TV-Lobby bleibt der TV-Screen Host.' };
-    }
     if (lobby.isSimulated) {
       return { success: false, error: 'In einer Simulation kann der Host nicht übertragen werden.' };
     }
@@ -1700,6 +1714,17 @@ export class LobbyManager {
 
     const game = gameRegistry.get(lobby.gameId);
     if (!game) return { success: false, error: 'Spielmodul nicht gefunden.' };
+
+    if (
+      lobby.isTvMode &&
+      (move?.type === 'zombie_finish' || move?.type === 'goldminer_finish') &&
+      !player.isTvScreen
+    ) {
+      return {
+        success: false,
+        error: 'Nur der TV-Screen darf das Match beenden.',
+      };
+    }
 
     const activePlayers = lobby.players.filter(
       (p) => !p.isTvScreen && !p.eliminated && p.connectionState !== 'offline'

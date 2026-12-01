@@ -530,6 +530,28 @@ export function App() {
             }}
           />
 
+          {activeLobby?.isTvMode &&
+            !activeLobby.isSimulated &&
+            activeLobby.hostId === userProfile.id && (
+              <div className="mx-auto w-full max-w-[1600px] shrink-0 px-3.5 sm:px-6 lg:px-10 pb-1.5">
+                <div className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-500/12 px-3.5 py-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_#34D399]" />
+                    <span className="font-arcade truncate text-[11px] sm:text-xs tracking-wider text-emerald-100 uppercase">
+                      TV VERBUNDEN ({activeLobby.code}) · DU BIST FERNBEDIENUNG
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleOpenActiveLobby}
+                    className="font-arcade shrink-0 rounded-full bg-white px-3.5 py-1.5 text-[10px] sm:text-xs font-bold tracking-wider text-[#090A0F] uppercase transition-transform active:scale-95 cursor-pointer"
+                  >
+                    LOBBY
+                  </button>
+                </div>
+              </div>
+            )}
+
           <main className="tablet-main-area widescreen-main-area relative flex flex-1 min-h-0 w-full flex-col">
             <section aria-label="Spiele" className="flex flex-1 min-h-0 w-full flex-col">
               <CinemaHeroAndShelf

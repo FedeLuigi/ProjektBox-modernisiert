@@ -35,6 +35,7 @@ export const SOCKET_EVENTS = {
   LOBBY_PLAYER_OFFLINE: 'lobby:player-offline',
   LOBBY_CLOSED: 'lobby:closed',
   LOBBY_EXPIRED: 'lobby:expired',
+  TV_BROWSE_SYNC: 'tv:browse-sync',
 
   GAME_MOVE: 'game:move',
   GAME_STARTED: 'game:started',
