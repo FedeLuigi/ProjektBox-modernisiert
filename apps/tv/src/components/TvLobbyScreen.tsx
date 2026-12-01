@@ -415,7 +415,6 @@ export function TvLobbyScreen({
     ? currentLobby.players.filter((p) => !p.isTvScreen && p.connectionState !== 'offline')
     : [];
   const humanPlayers = activePlayers.filter((p) => !p.isBot);
-  const remoteHostPlayer = humanPlayers.find((p) => p.isHost) || humanPlayers[0];
   const hasRemoteHost = humanPlayers.length > 0;
   const minPlayers = currentLobby?.minPlayers ?? activeGame.minPlayers;
   const maxPlayers = currentLobby?.maxPlayers ?? activeGame.maxPlayers;
@@ -662,19 +661,7 @@ export function TvLobbyScreen({
                   />
                 )}
 
-                {hasRemoteHost ? (
-                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-400/25 bg-emerald-500/10 px-4 py-3">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_8px_#34D399]" />
-                      <span className="font-arcade truncate text-xs lg:text-sm tracking-wider text-emerald-200 uppercase">
-                        FERNBEDIENUNG: {remoteHostPlayer?.name || 'HANDY'}
-                      </span>
-                    </div>
-                    <span className="text-xs text-white/65 shrink-0">
-                      Steuerung über Smartphone aktiv
-                    </span>
-                  </div>
-                ) : (
+                {!hasRemoteHost && (
                   <div className="flex flex-col gap-3.5 border-t border-white/12 pt-6">
                     {canManageLobbyControls && (
                       <div className="grid grid-cols-3 gap-2.5">

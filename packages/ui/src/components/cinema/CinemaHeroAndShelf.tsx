@@ -186,9 +186,6 @@ export function CinemaHeroAndShelf({
             </span>
             <div className="min-w-0 truncate text-xs sm:text-sm font-medium text-white/90">
               <span className="font-semibold tracking-wide text-white uppercase">AM TV SPIELEN</span>
-              <span className="hidden min-[440px]:inline text-white/55">
-                {' '}• QR / CODE EINGEBEN & FREUNDEN BEITRETEN
-              </span>
             </div>
           </div>
 
