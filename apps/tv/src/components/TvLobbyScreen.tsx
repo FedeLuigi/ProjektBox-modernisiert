@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Bot,
   Gamepad2,
   Globe,
   Loader2,
@@ -50,6 +51,7 @@ export function TvLobbyScreen({
   const [isStarting, setIsStarting] = useState(false);
   const [isUpdatingVisibility, setIsUpdatingVisibility] = useState(false);
   const [isSwitchingGame, setIsSwitchingGame] = useState(false);
+  const [isUpdatingBot, setIsUpdatingBot] = useState(false);
   const [isConnectionBlocked, setIsConnectionBlocked] = useState(() =>
     socketService.isActionBlocked()
   );
@@ -142,6 +144,11 @@ export function TvLobbyScreen({
     const unsubExpired = socketService.onLobbyExpired(() => {
       setErrorMsg('Dieser TV-Raum ist abgelaufen.');
     });
+    const unsubClosed = socketService.onLobbyClosed(() => {
+      setCurrentLobby(null);
+      onLobbyChange?.(null);
+      onClose();
+    });
 
     return () => {
       unsubMeta();
@@ -151,6 +158,7 @@ export function TvLobbyScreen({
       unsubDiscon();
       unsubOffline();
       unsubExpired();
+      unsubClosed();
     };
   }, []);
 
@@ -263,6 +271,48 @@ export function TvLobbyScreen({
     onClose();
   };
 
+  const handleCloseLobby = async () => {
+    if (!currentLobby) {
+      onClose();
+      return;
+    }
+    try {
+      await socketService.closeLobby();
+    } catch {
+      await socketService.leaveLobby();
+    }
+    setCurrentLobby(null);
+    onLobbyChange?.(null);
+    onClose();
+  };
+
+  const handleAddBot = async () => {
+    if (!currentLobby || isUpdatingBot) return;
+    setIsUpdatingBot(true);
+    setErrorMsg(null);
+    try {
+      const updated = await socketService.addBot();
+      setCurrentLobby(updated);
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Bot konnte nicht hinzugefügt werden.');
+    } finally {
+      setIsUpdatingBot(false);
+    }
+  };
+
+  const handleKickPlayer = async (targetPlayerId: string) => {
+    if (!currentLobby) return;
+    setErrorMsg(null);
+    try {
+      const updated = await socketService.kickPlayer(targetPlayerId);
+      setCurrentLobby(updated);
+    } catch (err: unknown) {
+      setErrorMsg(
+        err instanceof Error ? err.message : 'Teilnehmer konnte nicht entfernt werden.'
+      );
+    }
+  };
+
   const handleBack = () => {
     if (onMinimize && currentLobby) {
       onMinimize(currentLobby);
@@ -351,11 +401,10 @@ export function TvLobbyScreen({
   const minPlayers = currentLobby?.minPlayers ?? activeGame.minPlayers;
   const maxPlayers = currentLobby?.maxPlayers ?? activeGame.maxPlayers;
   const readyCount = activePlayers.filter((p) => p.isReady).length;
-  const allReady =
+  const canStart =
     Boolean(currentLobby) &&
     activePlayers.length >= minPlayers &&
-    activePlayers.length <= maxPlayers &&
-    activePlayers.every((p) => p.isReady);
+    activePlayers.length <= maxPlayers;
 
   const canManageLobbyControls = Boolean(
     currentLobby && currentLobby.status === 'waiting' && !currentLobby.isSimulated
@@ -387,12 +436,12 @@ export function TvLobbyScreen({
         }`}
       >
         {/* Einheitliche Cinema-Kopfzeile */}
-        <header className="relative grid w-full shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-4 border-b border-white/10 pb-3.5">
-          <div className="flex min-w-0 items-center justify-start gap-3">
+        <header className="relative flex w-full shrink-0 items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+          <div className="flex shrink-0 items-center justify-start gap-2.5">
             <button
               type="button"
               onClick={handleBack}
-              className="inline-flex min-h-[44px] h-11 shrink-0 items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-4 text-xs sm:text-sm font-semibold tracking-wider text-white uppercase transition-colors hover:bg-white/[0.16] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="inline-flex min-h-[44px] h-11 shrink-0 items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-3.5 lg:px-4 text-xs sm:text-sm font-semibold tracking-wider text-white uppercase transition-colors hover:bg-white/[0.16] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>ZURÜCK</span>
@@ -401,27 +450,28 @@ export function TvLobbyScreen({
             {currentLobby && (
               <button
                 type="button"
-                onClick={() => void handleLeaveLobby()}
-                className="inline-flex min-h-[44px] h-11 shrink-0 items-center gap-2 rounded-full border border-[#E50914]/45 bg-[#E50914]/15 px-4 text-xs sm:text-sm font-semibold tracking-wider text-rose-200 uppercase transition-colors hover:bg-[#E50914]/28 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                onClick={() => void handleCloseLobby()}
+                className="inline-flex min-h-[44px] h-11 shrink-0 items-center gap-2 rounded-full border border-[#E50914]/45 bg-[#E50914]/15 px-3.5 lg:px-4 text-xs sm:text-sm font-semibold tracking-wider text-rose-200 uppercase transition-colors hover:bg-[#E50914]/28 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="hidden sm:inline">RAUM SCHLIESSEN</span>
+                <span className="hidden sm:inline lg:hidden">SCHLIESSEN</span>
+                <span className="hidden lg:inline">LOBBY SCHLIESSEN</span>
               </button>
             )}
           </div>
 
-          <div className="flex flex-col items-center justify-center gap-1 px-2 text-center">
+          <div className="flex min-w-0 flex-col items-center justify-center gap-1 px-2 text-center">
             <h1
               id={headingId}
-              className="font-arcade inline-flex items-center gap-2.5 whitespace-nowrap text-xl lg:text-2xl tracking-wider text-white uppercase"
+              className="font-arcade inline-flex max-w-full items-center gap-2 truncate text-lg lg:text-2xl tracking-wider text-white uppercase"
             >
               <Tv className="h-5 w-5 shrink-0 text-[#E50914]" aria-hidden="true" />
-              <span>{activeGame.title}</span>
+              <span className="truncate">{activeGame.title}</span>
             </h1>
             <span aria-hidden="true" className="h-[2px] w-12 rounded-full bg-[#E50914]" />
           </div>
 
-          <div className="flex min-w-0 items-center justify-end gap-3">
+          <div className="flex shrink-0 items-center justify-end gap-2.5">
             <HeaderStatusOverlay
               lobby={currentLobby}
               currentUserId={currentUser.id}
@@ -501,20 +551,37 @@ export function TvLobbyScreen({
                   minPlayers={minPlayers}
                   readyCount={readyCount}
                   avatarSize={68}
+                  canKickPlayers={canManageLobbyControls}
+                  onKickPlayer={(pid) => void handleKickPlayer(pid)}
                 />
 
                 <div className="flex flex-col gap-3.5 border-t border-white/12 pt-6">
                   {canManageLobbyControls && (
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-3 gap-2.5">
                       <OpenButton
                         size="lg"
                         variant="secondary"
                         disabled={isConnectionBlocked || isSwitchingGame}
                         onClick={() => setIsGameSwitcherOpen(true)}
-                        className="h-12 text-sm lg:text-base"
+                        className="h-12 text-xs lg:text-sm"
                       >
                         <Gamepad2 className="h-4 w-4 shrink-0 text-[#FBBF24]" aria-hidden="true" />
-                        <span>SPIEL WECHSELN</span>
+                        <span>SPIEL</span>
+                      </OpenButton>
+
+                      <OpenButton
+                        size="lg"
+                        variant="secondary"
+                        disabled={isConnectionBlocked || isUpdatingBot || activePlayers.length >= maxPlayers}
+                        onClick={() => void handleAddBot()}
+                        className="h-12 text-xs lg:text-sm"
+                      >
+                        {isUpdatingBot ? (
+                          <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Bot className="h-4 w-4 shrink-0 text-sky-400" aria-hidden="true" />
+                        )}
+                        <span>+ BOT</span>
                       </OpenButton>
 
                       <OpenButton
@@ -528,7 +595,7 @@ export function TvLobbyScreen({
                         }
                         disabled={isConnectionBlocked || isUpdatingVisibility}
                         onClick={() => void handleToggleVisibility()}
-                        className="h-12 text-sm lg:text-base"
+                        className="h-12 text-xs lg:text-sm"
                       >
                         {isUpdatingVisibility ? (
                           <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
@@ -537,7 +604,7 @@ export function TvLobbyScreen({
                         ) : (
                           <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />
                         )}
-                        <span>{currentLobby.isPrivate ? 'PRIVAT' : 'ÖFFENTLICH'}</span>
+                        <span>{currentLobby.isPrivate ? 'PRIVAT' : 'OFFEN'}</span>
                       </OpenButton>
                     </div>
                   )}
@@ -547,15 +614,13 @@ export function TvLobbyScreen({
                     size="lg"
                     variant="primary"
                     data-tv-autofocus="true"
-                    disabled={!allReady || isStarting || isConnectionBlocked}
+                    disabled={!canStart || isStarting || isConnectionBlocked}
                     onClick={() => void handleStartGame()}
                     className="h-14 text-base lg:text-lg"
                   >
                     {activePlayers.length < minPlayers
                       ? `WARTE AUF SPIELER (${activePlayers.length}/${minPlayers})`
-                      : !allReady
-                        ? `WARTE AUF BEREIT (${readyCount}/${activePlayers.length})`
-                        : 'SPIEL STARTEN'}
+                      : 'SPIEL STARTEN'}
                   </OpenButton>
                 </div>
               </div>

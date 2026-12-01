@@ -2725,3 +2725,91 @@ test('LobbyManager.transferHost: Sauberer Host-Wechsel sowie Ablehnung bei Bot, 
 
   manager.clearAllTimers();
 });
+
+test('LobbyManager Redesign: 4-Zeichen-Code, Couch-Start, Bots, Kick, ReturnToLobby & CloseLobby', () => {
+  const manager = new LobbyManager();
+  const created = manager.createLobby({
+    gameId: 'draw-and-guess',
+    isPrivate: true,
+    userProfile: { id: 'u_rd_host', name: 'Host', avatar: {} },
+    socketId: 's_rd_host',
+  });
+  assert.ok(created.lobby);
+  assert.equal(created.lobby.code.length, 4);
+
+  // Gast tritt bei (ohne Ready zu drücken) + Host fügt Bot hinzu + Couch-Start
+  const joined = manager.joinLobby({
+    lobbyIdOrCode: created.lobby.code,
+    userProfile: { id: 'u_rd_guest', name: 'Guest', avatar: {} },
+    socketId: 's_rd_guest',
+  });
+  assert.equal(joined.success, true);
+
+  const botAdded = manager.addBot({
+    lobbyId: created.lobby.id,
+    playerId: 'u_rd_host',
+  });
+  assert.equal(botAdded.success, true);
+  assert.equal(botAdded.lobby?.players.filter((p) => p.isBot).length, 1);
+
+  // Gast darf keinen Bot hinzufügen
+  const guestAddBot = manager.addBot({
+    lobbyId: created.lobby.id,
+    playerId: 'u_rd_guest',
+  });
+  assert.equal(guestAddBot.success, false);
+
+  // Couch-Schnellstart funktioniert auch ohne Ready-Klick des Gasts
+  const started = manager.startGame('s_rd_host');
+  assert.equal(started.success, true);
+  assert.equal(started.lobby?.status, 'in_progress');
+
+  // Host kehrt zurück in die Wartelobby
+  const returned = manager.returnToLobby({
+    lobbyId: created.lobby.id,
+    playerId: 'u_rd_host',
+  });
+  assert.equal(returned.success, true);
+  assert.equal(returned.lobby?.status, 'waiting');
+  assert.equal(returned.lobby?.gameState, null);
+  assert.equal(returned.lobby?.players.length, 3);
+
+  // Bot entfernen & Spieler kicken
+  const botRemoved = manager.removeBot({
+    lobbyId: created.lobby.id,
+    playerId: 'u_rd_host',
+  });
+  assert.equal(botRemoved.success, true);
+  assert.equal(botRemoved.lobby?.players.filter((p) => p.isBot).length, 0);
+
+  const kicked = manager.kickPlayer({
+    lobbyId: created.lobby.id,
+    playerId: 'u_rd_host',
+    targetPlayerId: 'u_rd_guest',
+  });
+  assert.equal(kicked.success, true);
+  assert.equal(kicked.lobby?.players.length, 1);
+  assert.equal(manager.getLobbyBySocket('s_rd_guest'), undefined);
+
+  // Einheitliches updateLobby Patch
+  const updated = manager.updateLobby({
+    lobbyId: created.lobby.id,
+    playerId: 'u_rd_host',
+    gameId: 'stadt-land-fluss',
+    isPrivate: false,
+  });
+  assert.equal(updated.success, true);
+  assert.equal(updated.lobby?.gameId, 'stadt-land-fluss');
+  assert.equal(updated.lobby?.isPrivate, false);
+
+  // Explizites Schließen der Lobby durch den Host
+  const closed = manager.closeLobbyByHost({
+    lobbyId: created.lobby.id,
+    playerId: 'u_rd_host',
+  });
+  assert.equal(closed.success, true);
+  assert.equal(manager.findLobbyByCode(created.lobby.code), undefined);
+  assert.equal(manager.getLobbyBySocket('s_rd_host'), undefined);
+
+  manager.clearAllTimers();
+});

@@ -51,6 +51,7 @@ export type LobbyStatus =
   | 'in_progress'
   | 'paused'
   | 'finished'
+  | 'closed'
   | 'expired';
 
 export interface GameResultRecord {

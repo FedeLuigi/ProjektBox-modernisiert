@@ -327,6 +327,12 @@ export function App() {
     const unsubExpired = socketService.onLobbyExpired(({ lobbyId }) => {
       setActiveLobby((prev) => (prev?.id === lobbyId ? null : prev));
     });
+    const unsubClosed = socketService.onLobbyClosed(({ lobbyId, message }) => {
+      setActiveLobby((prev) => (prev?.id === lobbyId ? null : prev));
+      setDeepLinkLobby((prev) => (prev?.id === lobbyId ? null : prev));
+      setMultiplayerGame(null);
+      if (message) setTvJoinError(message);
+    });
     const unsubSessExpired = socketService.onSessionExpired(() => {
       setActiveLobby(null);
     });
@@ -335,6 +341,7 @@ export function App() {
       unsubUpdated();
       unsubStarted();
       unsubExpired();
+      unsubClosed();
       unsubSessExpired();
     };
   }, [activeLobby, multiplayerGame]);

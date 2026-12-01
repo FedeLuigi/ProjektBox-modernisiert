@@ -21,12 +21,19 @@ export const SOCKET_EVENTS = {
   LOBBY_UPDATE_PROFILE: 'lobby:update-profile',
   LOBBY_START: 'lobby:start',
   LOBBY_LEAVE: 'lobby:leave',
+  LOBBY_CLOSE: 'lobby:close',
+  LOBBY_KICK_PLAYER: 'lobby:kick-player',
+  LOBBY_ADD_BOT: 'lobby:add-bot',
+  LOBBY_REMOVE_BOT: 'lobby:remove-bot',
+  LOBBY_RETURN_TO_LOBBY: 'lobby:return-to-lobby',
+  LOBBY_UPDATE: 'lobby:update',
   LOBBY_RECONNECT: 'lobby:reconnect',
   LOBBY_UPDATED: 'lobby:updated',
   LOBBY_STATE_SYNC: 'lobby:state-sync',
   LOBBY_HOST_CHANGED: 'lobby:host-changed',
   LOBBY_PLAYER_DISCONNECTED: 'lobby:player-disconnected',
   LOBBY_PLAYER_OFFLINE: 'lobby:player-offline',
+  LOBBY_CLOSED: 'lobby:closed',
   LOBBY_EXPIRED: 'lobby:expired',
 
   GAME_MOVE: 'game:move',
@@ -109,6 +116,13 @@ export interface LobbyPlayerOfflinePayload {
 export interface LobbyExpiredPayload {
   lobbyId: string;
   code: string;
+}
+
+export interface LobbyClosedPayload {
+  lobbyId: string;
+  code: string;
+  reason: 'host_closed' | 'kicked' | 'expired';
+  message: string;
 }
 
 export interface GameStateBroadcastPayload {

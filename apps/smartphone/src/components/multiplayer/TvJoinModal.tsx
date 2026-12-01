@@ -140,7 +140,7 @@ export function TvJoinModal({
   if (!isOpen) return null;
 
   const cleanCode = code.trim().toUpperCase();
-  const isValidCode = cleanCode.length >= 5;
+  const isValidCode = cleanCode.length >= 4;
 
   const handleSubmitCode = (e: React.FormEvent) => {
     e.preventDefault();
@@ -490,13 +490,13 @@ export function TvJoinModal({
                   </h2>
                 </div>
 
-                {/* 5-Slot Code-Bühne */}
-                <div className="relative w-full max-w-sm py-1">
+                {/* 4-Slot Code-Bühne */}
+                <div className="relative w-full max-w-xs py-1">
                   <label htmlFor={codeInputId} className="sr-only">
-                    5-stelliger Lobby-Code
+                    4-stelliger Lobby-Code
                   </label>
-                  <div className="grid grid-cols-5 gap-2.5 sm:gap-3 pointer-events-none">
-                    {[0, 1, 2, 3, 4].map((idx) => {
+                  <div className="grid grid-cols-4 gap-3 pointer-events-none">
+                    {[0, 1, 2, 3].map((idx) => {
                       const char = cleanCode[idx] || '';
                       const isActive = cleanCode.length === idx;
                       return (
@@ -504,9 +504,9 @@ export function TvJoinModal({
                           key={idx}
                           className={`flex h-16 landscape:h-12 items-center justify-center border-b-2 font-arcade text-3xl sm:text-4xl landscape:text-2xl transition-colors ${
                             char
-                              ? 'border-[#F59E0B] text-[#FDE68A]'
+                              ? 'border-[#E50914] text-white'
                               : isActive
-                                ? 'border-[#38BDF8] text-white/30'
+                                ? 'border-white text-white/30'
                                 : 'border-white/25 text-white/15'
                           }`}
                         >
@@ -518,7 +518,7 @@ export function TvJoinModal({
                   <input
                     id={codeInputId}
                     type="text"
-                    maxLength={6}
+                    maxLength={4}
                     autoCapitalize="characters"
                     autoComplete="off"
                     spellCheck={false}

@@ -582,6 +582,12 @@ class SocketService {
       this.reconnectToken = undefined;
     });
 
+    sock.on('lobby:closed', () => {
+      this.activeLobbyId = null;
+      this.activeLobbyStatus = null;
+      this.reconnectToken = undefined;
+    });
+
     return sock;
   }
 
@@ -1257,6 +1263,120 @@ class SocketService {
     });
   }
 
+  public async closeLobby(): Promise<void> {
+    if (!this.socket || !this.socket.connected) {
+      this.activeLobbyId = null;
+      this.activeLobbyStatus = null;
+      this.reconnectToken = undefined;
+      return;
+    }
+    const actionId = generateActionId();
+    return new Promise((resolve, reject) => {
+      this.socket?.emit(
+        'lobby:close',
+        { actionId, expectedVersion: this.latestStateVersion },
+        (res: { success: boolean; error?: string }) => {
+          if (res?.success) {
+            this.activeLobbyId = null;
+            this.activeLobbyStatus = null;
+            this.reconnectToken = undefined;
+            resolve();
+          } else {
+            reject(new Error(res?.error || 'Lobby konnte nicht geschlossen werden.'));
+          }
+        }
+      );
+    });
+  }
+
+  public async kickPlayer(targetPlayerId: string): Promise<Lobby> {
+    if (this.isActionBlocked()) {
+      throw new Error('Verbindung unsicher – bitte warte auf die Wiederverbindung.');
+    }
+    const sock = this.connect();
+    const actionId = generateActionId();
+    return new Promise((resolve, reject) => {
+      sock.emit(
+        'lobby:kick-player',
+        { targetPlayerId, actionId, expectedVersion: this.latestStateVersion },
+        (res: { success: boolean; lobby?: Lobby; error?: string }) => {
+          if (res?.success && res.lobby) {
+            this.syncLobbyTracking(res.lobby);
+            resolve(res.lobby);
+          } else {
+            reject(new Error(res?.error || 'Teilnehmer konnte nicht entfernt werden.'));
+          }
+        }
+      );
+    });
+  }
+
+  public async addBot(): Promise<Lobby> {
+    if (this.isActionBlocked()) {
+      throw new Error('Verbindung unsicher – bitte warte auf die Wiederverbindung.');
+    }
+    const sock = this.connect();
+    const actionId = generateActionId();
+    return new Promise((resolve, reject) => {
+      sock.emit(
+        'lobby:add-bot',
+        { actionId },
+        (res: { success: boolean; lobby?: Lobby; error?: string }) => {
+          if (res?.success && res.lobby) {
+            this.syncLobbyTracking(res.lobby);
+            resolve(res.lobby);
+          } else {
+            reject(new Error(res?.error || 'Bot konnte nicht hinzugefügt werden.'));
+          }
+        }
+      );
+    });
+  }
+
+  public async removeBot(botId?: string): Promise<Lobby> {
+    if (this.isActionBlocked()) {
+      throw new Error('Verbindung unsicher – bitte warte auf die Wiederverbindung.');
+    }
+    const sock = this.connect();
+    const actionId = generateActionId();
+    return new Promise((resolve, reject) => {
+      sock.emit(
+        'lobby:remove-bot',
+        { botId, actionId },
+        (res: { success: boolean; lobby?: Lobby; error?: string }) => {
+          if (res?.success && res.lobby) {
+            this.syncLobbyTracking(res.lobby);
+            resolve(res.lobby);
+          } else {
+            reject(new Error(res?.error || 'Bot konnte nicht entfernt werden.'));
+          }
+        }
+      );
+    });
+  }
+
+  public async returnToLobby(): Promise<Lobby> {
+    if (this.isActionBlocked()) {
+      throw new Error('Verbindung unsicher – bitte warte auf die Wiederverbindung.');
+    }
+    const sock = this.connect();
+    const actionId = generateActionId();
+    return new Promise((resolve, reject) => {
+      sock.emit(
+        'lobby:return-to-lobby',
+        { actionId },
+        (res: { success: boolean; lobby?: Lobby; error?: string }) => {
+          if (res?.success && res.lobby) {
+            this.syncLobbyTracking(res.lobby);
+            resolve(res.lobby);
+          } else {
+            reject(new Error(res?.error || 'Rückkehr zur Lobby fehlgeschlagen.'));
+          }
+        }
+      );
+    });
+  }
+
   private addSocketListener(event: string, cb: (...args: any[]) => void): () => void {
     if (!this.customListeners.has(event)) {
       this.customListeners.set(event, new Set());
@@ -1312,6 +1432,17 @@ class SocketService {
 
   public onLobbyExpired(cb: (data: { lobbyId: string; code: string }) => void): () => void {
     return this.addSocketListener('lobby:expired', cb);
+  }
+
+  public onLobbyClosed(
+    cb: (data: {
+      lobbyId: string;
+      code: string;
+      reason: 'host_closed' | 'kicked' | 'expired';
+      message: string;
+    }) => void
+  ): () => void {
+    return this.addSocketListener('lobby:closed', cb);
   }
 
   public onSessionExpired(cb: (data: { reason?: string; message?: string }) => void): () => void {

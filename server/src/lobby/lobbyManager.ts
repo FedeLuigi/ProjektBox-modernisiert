@@ -382,14 +382,14 @@ export class LobbyManager {
   private generateUniqueCode(): string {
     for (let attempt = 0; attempt < 100; attempt++) {
       let code = '';
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 4; i++) {
         code += CODE_CHARS[crypto.randomInt(0, CODE_CHARS.length)];
       }
       if (!this.codeToLobbyId.has(code)) {
         return code;
       }
     }
-    return crypto.randomBytes(3).toString('hex').toUpperCase().slice(0, 5);
+    return crypto.randomBytes(2).toString('hex').toUpperCase().slice(0, 4);
   }
 
   public getPublicLobbies(gameId?: string): LobbySummary[] {
@@ -398,7 +398,7 @@ export class LobbyManager {
 
     for (const lobby of this.lobbies.values()) {
       if (lobby.isPrivate) continue;
-      if (lobby.status === 'expired' || lobby.status === 'finished') continue;
+      if (lobby.status === 'expired' || lobby.status === 'closed' || lobby.status === 'finished') continue;
       if (gameId && lobby.gameId !== gameId) continue;
 
       const host = lobby.players.find((p) => p.id === lobby.hostId);
@@ -1205,6 +1205,349 @@ export class LobbyManager {
     return { success: true, lobby, previousHostId, newHost: target };
   }
 
+  /**
+   * Schließt eine Lobby explizit durch den Host / TV-Controller und entfernt alle Indizes.
+   */
+  public closeLobbyByHost(params: {
+    lobbyId: string;
+    playerId: string;
+    actionId?: string;
+    expectedVersion?: number;
+  }): {
+    success: boolean;
+    lobbyId?: string;
+    code?: string;
+    affectedSocketIds?: string[];
+    duplicate?: boolean;
+    error?: string;
+  } {
+    const lobby = this.lobbies.get(params.lobbyId);
+    if (!lobby) return { success: false, error: 'Lobby nicht gefunden.' };
+    if (!this.isAuthorizedLobbyController(lobby, params.playerId)) {
+      return { success: false, error: 'Nur der Host darf die Lobby schließen.' };
+    }
+    if (params.actionId && this.isDuplicateAction(lobby, params.actionId)) {
+      return { success: true, duplicate: true, lobbyId: lobby.id, code: lobby.code };
+    }
+    if (params.expectedVersion !== undefined && params.expectedVersion !== lobby.stateVersion) {
+      return { success: false, error: 'Veraltete Aktion: Lobby-Zustand hat sich geändert.' };
+    }
+
+    const affectedSocketIds: string[] = [];
+    for (const p of lobby.players) {
+      if (p.socketId) affectedSocketIds.push(p.socketId);
+      if (p.sessionId) {
+        this.sessionManager.setLobbyBinding(p.sessionId, undefined, undefined);
+      }
+    }
+
+    this.archiveCompletedGameIfNeeded(lobby);
+    lobby.status = 'closed';
+    this.clearHostTransferTimer(lobby.id);
+    this.removeLobbyIndexes(lobby);
+    this.persistSnapshot();
+
+    return {
+      success: true,
+      lobbyId: lobby.id,
+      code: lobby.code,
+      affectedSocketIds,
+    };
+  }
+
+  /**
+   * Entfernt einen Spieler (oder Bot) explizit durch den Host / TV-Controller.
+   */
+  public kickPlayer(params: {
+    lobbyId: string;
+    playerId: string;
+    targetPlayerId: string;
+    actionId?: string;
+    expectedVersion?: number;
+  }): {
+    success: boolean;
+    lobby?: Lobby;
+    kickedPlayer?: Player;
+    duplicate?: boolean;
+    error?: string;
+  } {
+    const lobby = this.lobbies.get(params.lobbyId);
+    if (!lobby) return { success: false, error: 'Lobby nicht gefunden.' };
+    if (!this.isAuthorizedLobbyController(lobby, params.playerId)) {
+      return { success: false, error: 'Nur der Host darf Teilnehmer entfernen.' };
+    }
+    if (params.actionId && this.isDuplicateAction(lobby, params.actionId)) {
+      return { success: true, duplicate: true, lobby };
+    }
+    if (params.expectedVersion !== undefined && params.expectedVersion !== lobby.stateVersion) {
+      return { success: false, error: 'Veraltete Aktion: Lobby-Zustand hat sich geändert.' };
+    }
+    if (params.targetPlayerId === params.playerId) {
+      return { success: false, error: 'Du kannst dich nicht selbst entfernen.' };
+    }
+
+    const target = lobby.players.find((p) => p.id === params.targetPlayerId);
+    if (!target) {
+      return { success: false, error: 'Teilnehmer nicht gefunden.' };
+    }
+    if (target.isTvScreen) {
+      return { success: false, error: 'Der TV-Screen kann nicht entfernt werden.' };
+    }
+
+    this.clearReconnectTimer(lobby.id, target.id);
+    this.playerToLobbyId.delete(target.id);
+    if (target.socketId) {
+      this.socketToPlayer.delete(target.socketId);
+    }
+    if (target.sessionId) {
+      this.sessionManager.setLobbyBinding(target.sessionId, undefined, undefined);
+      if (target.socketId) {
+        this.sessionManager.clearSocket(target.sessionId, target.socketId);
+      }
+    }
+
+    lobby.players = lobby.players.filter((p) => p.id !== target.id);
+
+    if ((lobby.status === 'in_progress' || lobby.status === 'paused') && lobby.gameState) {
+      const remainingActive = lobby.players.filter(
+        (p) => !p.isTvScreen && !p.eliminated && p.connectionState !== 'offline'
+      );
+      const game = gameRegistry.get(lobby.gameId);
+      if (game?.onPlayerLeave) {
+        const nextGameState = game.onPlayerLeave(lobby.gameState, target.id, remainingActive);
+        lobby.gameState = nextGameState;
+        if (nextGameState.status === 'won' || nextGameState.status === 'draw') {
+          lobby.status = 'finished';
+          this.archiveCompletedGameIfNeeded(lobby);
+        }
+      }
+    }
+
+    this.recordActionId(lobby, params.actionId);
+    lobby.stateVersion += 1;
+    lobby.lastActivityAt = Date.now();
+    this.persistSnapshot();
+
+    return { success: true, lobby, kickedPlayer: target };
+  }
+
+  /**
+   * Fügt der Lobby einen Bot hinzu (direkt im Wartebereich ohne separaten Simulations-Umweg).
+   */
+  public addBot(params: {
+    lobbyId: string;
+    playerId: string;
+    actionId?: string;
+  }): {
+    success: boolean;
+    lobby?: Lobby;
+    bot?: Player;
+    duplicate?: boolean;
+    error?: string;
+  } {
+    const lobby = this.lobbies.get(params.lobbyId);
+    if (!lobby) return { success: false, error: 'Lobby nicht gefunden.' };
+    if (!this.isAuthorizedLobbyController(lobby, params.playerId)) {
+      return { success: false, error: 'Nur der Host darf Bots hinzufügen.' };
+    }
+    if (lobby.status !== 'waiting' && lobby.status !== 'finished') {
+      return { success: false, error: 'Bots können nur vor dem Spielstart hinzugefügt werden.' };
+    }
+    if (params.actionId && this.isDuplicateAction(lobby, params.actionId)) {
+      return { success: true, duplicate: true, lobby };
+    }
+
+    const activeParticipantCount = lobby.players.filter(
+      (p) => !p.isTvScreen && p.connectionState !== 'offline'
+    ).length;
+    if (activeParticipantCount >= lobby.maxPlayers) {
+      return { success: false, error: `Maximal ${lobby.maxPlayers} Teilnehmer erlaubt.` };
+    }
+
+    const usedNames = new Set(lobby.players.map((p) => p.name));
+    const existingBotCount = lobby.players.filter((p) => p.isBot).length;
+    const preset =
+      SIMULATION_BOT_PRESETS.find((b) => !usedNames.has(b.name)) ??
+      SIMULATION_BOT_PRESETS[existingBotCount % SIMULATION_BOT_PRESETS.length];
+    const botName = usedNames.has(preset.name)
+      ? `${preset.name} ${existingBotCount + 1}`
+      : preset.name;
+
+    const bot: Player = {
+      id: `bot-${crypto.randomUUID().slice(0, 8)}`,
+      socketId: '',
+      name: botName,
+      avatar: { ...preset.avatar },
+      isReady: true,
+      isHost: false,
+      connected: true,
+      connectionState: 'connected',
+      color: preset.color,
+      isBot: true,
+    };
+
+    lobby.players.push(bot);
+    this.recordActionId(lobby, params.actionId);
+    lobby.stateVersion += 1;
+    lobby.lastActivityAt = Date.now();
+    this.persistSnapshot();
+
+    return { success: true, lobby, bot };
+  }
+
+  /**
+   * Entfernt einen Bot (oder den zuletzt hinzugefügten Bot) aus der Lobby.
+   */
+  public removeBot(params: {
+    lobbyId: string;
+    playerId: string;
+    botId?: string;
+    actionId?: string;
+  }): {
+    success: boolean;
+    lobby?: Lobby;
+    removedBotId?: string;
+    duplicate?: boolean;
+    error?: string;
+  } {
+    const lobby = this.lobbies.get(params.lobbyId);
+    if (!lobby) return { success: false, error: 'Lobby nicht gefunden.' };
+    if (!this.isAuthorizedLobbyController(lobby, params.playerId)) {
+      return { success: false, error: 'Nur der Host darf Bots entfernen.' };
+    }
+    if (lobby.status !== 'waiting' && lobby.status !== 'finished') {
+      return { success: false, error: 'Bots können nur im Wartebereich entfernt werden.' };
+    }
+    if (params.actionId && this.isDuplicateAction(lobby, params.actionId)) {
+      return { success: true, duplicate: true, lobby };
+    }
+
+    const bots = lobby.players.filter((p) => p.isBot || p.id.startsWith('bot-'));
+    const targetBot = params.botId
+      ? bots.find((b) => b.id === params.botId)
+      : bots[bots.length - 1];
+
+    if (!targetBot) {
+      return { success: false, error: 'Kein Bot zum Entfernen vorhanden.' };
+    }
+
+    lobby.players = lobby.players.filter((p) => p.id !== targetBot.id);
+    this.recordActionId(lobby, params.actionId);
+    lobby.stateVersion += 1;
+    lobby.lastActivityAt = Date.now();
+    this.persistSnapshot();
+
+    return { success: true, lobby, removedBotId: targetBot.id };
+  }
+
+  /**
+   * Setzt eine beendete oder pausierte Runde zurück in den Wartebereich, ohne dass Spieler neu beitreten müssen.
+   */
+  public returnToLobby(params: {
+    lobbyId: string;
+    playerId: string;
+    actionId?: string;
+  }): {
+    success: boolean;
+    lobby?: Lobby;
+    duplicate?: boolean;
+    error?: string;
+  } {
+    const lobby = this.lobbies.get(params.lobbyId);
+    if (!lobby) return { success: false, error: 'Lobby nicht gefunden.' };
+    if (!this.isAuthorizedLobbyController(lobby, params.playerId)) {
+      return { success: false, error: 'Nur der Host darf zur Lobby zurückkehren.' };
+    }
+    if (params.actionId && this.isDuplicateAction(lobby, params.actionId)) {
+      return { success: true, duplicate: true, lobby };
+    }
+
+    lobby.status = 'waiting';
+    lobby.gameState = null;
+    lobby.pausedAt = undefined;
+    lobby.pausedReason = undefined;
+    for (const p of lobby.players) {
+      p.eliminated = false;
+      p.isReady = Boolean(p.isHost || p.isBot);
+    }
+
+    this.recordActionId(lobby, params.actionId);
+    lobby.stateVersion += 1;
+    lobby.lastActivityAt = Date.now();
+    this.persistSnapshot();
+
+    return { success: true, lobby };
+  }
+
+  /**
+   * Einheitliches Host-Update für Spielwechsel, Sichtbarkeit, TV-Modus und Spieloptionen.
+   */
+  public updateLobby(params: {
+    lobbyId: string;
+    playerId: string;
+    gameId?: string;
+    isPrivate?: boolean;
+    isTvMode?: boolean;
+    settings?: Record<string, any>;
+    actionId?: string;
+    expectedVersion?: number;
+  }): {
+    success: boolean;
+    lobby?: Lobby;
+    duplicate?: boolean;
+    error?: string;
+  } {
+    const lobby = this.lobbies.get(params.lobbyId);
+    if (!lobby) return { success: false, error: 'Lobby nicht gefunden.' };
+    if (params.actionId && this.isDuplicateAction(lobby, params.actionId)) {
+      return { success: true, duplicate: true, lobby };
+    }
+    if (params.expectedVersion !== undefined && params.expectedVersion !== lobby.stateVersion) {
+      return { success: false, error: 'Veraltete Aktion: Lobby-Zustand hat sich geändert.' };
+    }
+
+    let latestLobby = lobby;
+    if (params.gameId !== undefined && params.gameId !== latestLobby.gameId) {
+      const res = this.switchLobbyGame({
+        lobbyId: params.lobbyId,
+        playerId: params.playerId,
+        gameId: params.gameId,
+      });
+      if (!res.success || !res.lobby) return res;
+      latestLobby = res.lobby;
+    }
+    if (params.isPrivate !== undefined && params.isPrivate !== latestLobby.isPrivate) {
+      const res = this.setLobbyVisibility({
+        lobbyId: params.lobbyId,
+        playerId: params.playerId,
+        isPrivate: params.isPrivate,
+      });
+      if (!res.success || !res.lobby) return res;
+      latestLobby = res.lobby;
+    }
+    if (params.isTvMode !== undefined && params.isTvMode !== latestLobby.isTvMode) {
+      const res = this.switchLobbyMode({
+        lobbyId: params.lobbyId,
+        playerId: params.playerId,
+        isTvMode: params.isTvMode,
+      });
+      if (!res.success || !res.lobby) return res;
+      latestLobby = res.lobby;
+    }
+    if (params.settings !== undefined) {
+      const res = this.updateSettings({
+        lobbyId: params.lobbyId,
+        playerId: params.playerId,
+        settings: params.settings,
+      });
+      if (!res.success || !res.lobby) return res;
+      latestLobby = res.lobby;
+    }
+
+    this.recordActionId(latestLobby, params.actionId);
+    return { success: true, lobby: latestLobby };
+  }
+
   public startGame(
     socketIdOrParams:
       | string
@@ -1247,12 +1590,9 @@ export class LobbyManager {
       };
     }
 
-    const unreadyGuest = activePlayers.find((p) => !p.isHost && !p.isReady);
-    if (unreadyGuest) {
-      return {
-        success: false,
-        error: `${unreadyGuest.name} ist noch nicht bereit.`,
-      };
+    // Couch-Schnellstart: Host darf jederzeit starten, sobald minPlayers erreicht ist; aktive Teilnehmer werden als bereit markiert
+    for (const p of activePlayers) {
+      p.isReady = true;
     }
 
     const game = gameRegistry.get(lobby.gameId);

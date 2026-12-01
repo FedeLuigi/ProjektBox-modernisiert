@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Bot,
   Check,
   Copy,
   Gamepad2,
@@ -55,6 +56,7 @@ export function LobbyScreen({
   const [isStarting, setIsStarting] = useState(false);
   const [isTogglingVisibility, setIsTogglingVisibility] = useState(false);
   const [isTransferringHost, setIsTransferringHost] = useState(false);
+  const [isUpdatingBot, setIsUpdatingBot] = useState(false);
   const [isConnectionBlocked, setIsConnectionBlocked] = useState(() =>
     socketService.isActionBlocked()
   );
@@ -159,6 +161,12 @@ export function LobbyScreen({
       setErrorMsg('Diese Lobby ist abgelaufen.');
     });
 
+    const unsubClosed = socketService.onLobbyClosed(() => {
+      setCurrentLobby(null);
+      onLobbyChange?.(null);
+      onClose();
+    });
+
     return () => {
       unsubMeta();
       unsubStarted();
@@ -168,6 +176,7 @@ export function LobbyScreen({
       unsubOffline();
       unsubHost();
       unsubExpired();
+      unsubClosed();
     };
   }, [gameId]);
 
@@ -344,6 +353,46 @@ export function LobbyScreen({
     }
   };
 
+  const handleCloseLobby = async () => {
+    if (!currentLobby) {
+      onClose();
+      return;
+    }
+    try {
+      await socketService.closeLobby();
+    } catch {
+      await socketService.leaveLobby();
+    }
+    setCurrentLobby(null);
+    onLobbyChange?.(null);
+    onClose();
+  };
+
+  const handleAddBot = async () => {
+    if (!currentLobby || isUpdatingBot) return;
+    setIsUpdatingBot(true);
+    setErrorMsg(null);
+    try {
+      const updated = await socketService.addBot();
+      setCurrentLobby(updated);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Bot konnte nicht hinzugefügt werden.');
+    } finally {
+      setIsUpdatingBot(false);
+    }
+  };
+
+  const handleKickPlayer = async (targetPlayerId: string) => {
+    if (!currentLobby) return;
+    setErrorMsg(null);
+    try {
+      const updated = await socketService.kickPlayer(targetPlayerId);
+      setCurrentLobby(updated);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Teilnehmer konnte nicht entfernt werden.');
+    }
+  };
+
   const myRawPlayer = currentLobby?.players.find((p) => p.id === currentUser.id);
   const isTvScreenHost = Boolean(currentLobby?.isTvMode && myRawPlayer?.isTvScreen);
 
@@ -376,11 +425,10 @@ export function LobbyScreen({
   const maxPlayers = currentLobby?.maxPlayers ?? 8;
   const readyCount = activePlayers.filter((p) => p.isReady).length;
 
-  const allReady =
+  const canStart =
     Boolean(currentLobby) &&
     activePlayers.length >= minPlayers &&
-    activePlayers.length <= maxPlayers &&
-    activePlayers.every((p) => p.isReady);
+    activePlayers.length <= maxPlayers;
 
   const canStartGame = currentLobby?.isTvMode ? isTvScreenHost : isHost;
   const canEditSettings = currentLobby?.isTvMode ? isTvScreenHost : isHost;
@@ -394,7 +442,20 @@ export function LobbyScreen({
 
   const hasNestedModal = isAvatarModalOpen || isOptionsOpen || isGameSwitcherOpen;
 
-  const actionButton = !isReady ? (
+  const actionButton = canStartGame ? (
+    <OpenButton
+      fullWidth
+      size="lg"
+      variant="primary"
+      disabled={!canStart || isStarting || isConnectionBlocked}
+      onClick={handleStartGame}
+      className="min-h-[48px] h-12"
+    >
+      {activePlayers.length < minPlayers
+        ? `WARTE (${activePlayers.length}/${minPlayers})`
+        : 'SPIEL STARTEN'}
+    </OpenButton>
+  ) : !isReady ? (
     <OpenButton
       fullWidth
       size="lg"
@@ -404,21 +465,6 @@ export function LobbyScreen({
       className="min-h-[48px] h-12"
     >
       BEREIT
-    </OpenButton>
-  ) : canStartGame ? (
-    <OpenButton
-      fullWidth
-      size="lg"
-      variant="primary"
-      disabled={!allReady || isStarting || isConnectionBlocked}
-      onClick={handleStartGame}
-      className="min-h-[48px] h-12"
-    >
-      {!allReady
-        ? activePlayers.length < minPlayers
-          ? `WARTE (${activePlayers.length}/${minPlayers})`
-          : `BEREIT (${readyCount}/${activePlayers.length})`
-        : 'SPIEL STARTEN'}
     </OpenButton>
   ) : (
     <OpenButton
@@ -556,6 +602,8 @@ export function LobbyScreen({
         onEditMe={() => setIsAvatarModalOpen(true)}
         canTransferHost={canManageLobby}
         onTransferHost={(pid) => void handleTransferHost(pid)}
+        canKickPlayers={canManageLobby}
+        onKickPlayer={(pid) => void handleKickPlayer(pid)}
       />
     </div>
   ) : null;
@@ -600,12 +648,12 @@ export function LobbyScreen({
             {currentLobby && (
               <button
                 type="button"
-                onClick={() => void handleLeaveLobby()}
-                title="Lobby endgültig verlassen"
+                onClick={() => void (canManageLobby ? handleCloseLobby() : handleLeaveLobby())}
+                title={canManageLobby ? 'Lobby für alle schließen' : 'Lobby endgültig verlassen'}
                 className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-[#E50914]/45 bg-[#E50914]/15 px-3.5 text-xs font-semibold tracking-wider text-rose-200 uppercase transition-all hover:bg-[#E50914]/28 hover:text-white cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
               >
                 <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>VERLASSEN</span>
+                <span>{canManageLobby ? 'SCHLIESSEN' : 'VERLASSEN'}</span>
               </button>
             )}
           </div>
@@ -699,8 +747,26 @@ export function LobbyScreen({
                 <div className="lobby-landscape-right flex flex-col gap-4">{playersBlock}</div>
               </div>
 
-              {/* Fußzeile: OPTIONEN & Primäraktion >= 48px, im Landscape rechts in der Daumenzone */}
-              <div className="lobby-landscape-footer flex w-full shrink-0 items-center justify-end gap-2.5 sm:gap-3 pt-1">
+              {/* Fußzeile: + BOT, OPTIONEN & Primäraktion >= 48px, im Landscape rechts in der Daumenzone */}
+              <div className="lobby-landscape-footer flex w-full shrink-0 items-center justify-end gap-2 sm:gap-3 pt-1">
+                {canManageLobby && (
+                  <OpenButton
+                    size="lg"
+                    variant="secondary"
+                    disabled={isConnectionBlocked || isUpdatingBot || activePlayers.length >= maxPlayers}
+                    onClick={() => void handleAddBot()}
+                    aria-label="Bot hinzufügen"
+                    className="min-h-[48px] h-12 shrink-0 px-3 sm:px-3.5"
+                  >
+                    {isUpdatingBot ? (
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Bot className="h-4 w-4 shrink-0 text-sky-400" aria-hidden="true" />
+                    )}
+                    <span className="hidden sm:inline">+ BOT</span>
+                  </OpenButton>
+                )}
+
                 {!isTvControlledGuest && (
                   <OpenButton
                     size="lg"

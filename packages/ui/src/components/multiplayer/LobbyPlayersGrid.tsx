@@ -1,4 +1,4 @@
-import { Check, Crown, Loader2, WifiOff } from 'lucide-react';
+import { Check, Crown, Loader2, UserX, WifiOff } from 'lucide-react';
 import { Avatar } from '../Avatar';
 import type { Player } from '../../types/multiplayer';
 
@@ -14,6 +14,8 @@ export interface LobbyPlayersGridProps {
   onEditMe?: () => void;
   canTransferHost?: boolean;
   onTransferHost?: (playerId: string) => void;
+  canKickPlayers?: boolean;
+  onKickPlayer?: (playerId: string) => void;
 }
 
 /**
@@ -32,6 +34,8 @@ export function LobbyPlayersGrid({
   onEditMe,
   canTransferHost = false,
   onTransferHost,
+  canKickPlayers = false,
+  onKickPlayer,
 }: LobbyPlayersGridProps) {
   const targetReadyTotal = Math.max(minPlayers, players.length);
   const missingPlayersCount = showWaitingSlots
@@ -153,19 +157,37 @@ export function LobbyPlayersGrid({
                   )}
                 </div>
 
-                {showTransferHost && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onTransferHost?.(p.id);
-                    }}
-                    aria-label={`HOST an ${p.name} übergeben`}
-                    className="font-arcade inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 px-3.5 py-1 text-[10px] tracking-wider text-white uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-95 cursor-pointer"
-                  >
-                    <Crown className="h-3 w-3 shrink-0 text-[#E50914]" aria-hidden="true" />
-                    <span>HOST</span>
-                  </button>
+                {(showTransferHost || (canKickPlayers && onKickPlayer && !isMe && !p.isHost && !p.isTvScreen)) && (
+                  <div className="flex items-center justify-center gap-1.5">
+                    {showTransferHost && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onTransferHost?.(p.id);
+                        }}
+                        aria-label={`HOST an ${p.name} übergeben`}
+                        className="font-arcade inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-full bg-white/10 hover:bg-white/20 px-3 py-1 text-[10px] tracking-wider text-white uppercase transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-95 cursor-pointer"
+                      >
+                        <Crown className="h-3 w-3 shrink-0 text-[#E50914]" aria-hidden="true" />
+                        <span>HOST</span>
+                      </button>
+                    )}
+                    {canKickPlayers && onKickPlayer && !isMe && !p.isHost && !p.isTvScreen && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onKickPlayer(p.id);
+                        }}
+                        aria-label={`${p.name} entfernen`}
+                        title={`${p.name} entfernen`}
+                        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full bg-white/10 hover:bg-[#E50914]/30 text-white/75 hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-95 cursor-pointer"
+                      >
+                        <UserX className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             );

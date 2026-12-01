@@ -9,9 +9,12 @@ import {
   LobbyCreateSchema,
   LobbyGetByCodeSchema,
   LobbyJoinSchema,
+  LobbyKickPlayerSchema,
   LobbyListSchema,
   LobbyReadySchema,
   LobbyReconnectSchema,
+  LobbyRemoveBotSchema,
+  LobbyReturnToLobbySchema,
   LobbySetVisibilitySchema,
   LobbySimulateSchema,
   LobbyStartSchema,
@@ -19,7 +22,10 @@ import {
   LobbySwitchModeSchema,
   LobbyTransferHostSchema,
   LobbyUpdateProfileSchema,
+  LobbyUpdateSchema,
   LobbyUpdateSettingsSchema,
+  LobbyAddBotSchema,
+  LobbyCloseSchema,
   SessionPingSchema,
   ZombieInputSchema,
   ZombieStateSchema,
@@ -1318,6 +1324,334 @@ export function registerSocketHandlers(
         callback?.({ success: false });
       }
     });
+
+    // 8b. Lobby explizit für alle schließen (Host / TV)
+    socket.on(
+      SOCKET_EVENTS.LOBBY_CLOSE,
+      async (
+        dataOrCallback: unknown,
+        maybeCallback?: (res: { success: boolean; error?: string }) => void
+      ) => {
+        const { payload, callback } = unpackOptionalPayloadAndCallback(dataOrCallback, maybeCallback);
+        if (socket.data.superseded || isSocketSessionRevoked(socket)) {
+          return callback?.({ success: false, error: 'Veraltete Sitzung.' });
+        }
+        if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.LOBBY_CLOSE))) {
+          return callback?.({ success: false, error: 'Bitte kurz warten.' });
+        }
+        if (!isPayloadWithinLimit(payload, EVENT_MAX_PAYLOAD_BYTES[SOCKET_EVENTS.LOBBY_CLOSE])) {
+          return callback?.({ success: false, error: 'Anfrage zu groß.' });
+        }
+        const parsed = LobbyCloseSchema.safeParse(payload);
+        if (!parsed.success) {
+          return callback?.({ success: false, error: 'Ungültige Anfrage.' });
+        }
+        try {
+          const currentLobby = manager.getLobbyBySocket(socket.id);
+          const currentPlayer = manager.getPlayerBySocket(socket.id);
+          if (!currentLobby || !currentPlayer) {
+            return callback?.({ success: false, error: 'Nicht in einer Lobby.' });
+          }
+
+          const res = manager.closeLobbyByHost({
+            lobbyId: currentLobby.id,
+            playerId: currentPlayer.id,
+            actionId: parsed.data.actionId,
+            expectedVersion: parsed.data.expectedVersion,
+          });
+          if (!res.success || !res.lobbyId) {
+            return callback?.({ success: false, error: res.error || 'Lobby konnte nicht geschlossen werden.' });
+          }
+
+          if (!res.duplicate) {
+            clearLobbyAutomations(res.lobbyId);
+            io.to(`lobby:${res.lobbyId}`).emit(SOCKET_EVENTS.LOBBY_CLOSED, {
+              lobbyId: res.lobbyId,
+              code: res.code ?? currentLobby.code,
+              reason: 'host_closed',
+              message: 'Der Host hat die Lobby geschlossen.',
+            });
+            for (const sid of res.affectedSocketIds ?? []) {
+              io.sockets.sockets.get(sid)?.leave(`lobby:${res.lobbyId}`);
+            }
+            io.emit(SOCKET_EVENTS.LOBBY_LIST_UPDATED, {});
+          }
+          callback?.({ success: true });
+        } catch (err: any) {
+          callback?.({ success: false, error: err?.message || 'Fehler beim Schließen der Lobby.' });
+        }
+      }
+    );
+
+    // 8c. Spieler oder Bot aus Lobby entfernen (Host / TV)
+    socket.on(
+      SOCKET_EVENTS.LOBBY_KICK_PLAYER,
+      async (
+        data: unknown,
+        callback?: (res: { success: boolean; lobby?: any; error?: string }) => void
+      ) => {
+        if (socket.data.superseded || isSocketSessionRevoked(socket)) {
+          return callback?.({ success: false, error: 'Veraltete Sitzung.' });
+        }
+        if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.LOBBY_KICK_PLAYER))) {
+          return callback?.({ success: false, error: 'Bitte kurz warten.' });
+        }
+        if (!isPayloadWithinLimit(data, EVENT_MAX_PAYLOAD_BYTES[SOCKET_EVENTS.LOBBY_KICK_PLAYER])) {
+          return callback?.({ success: false, error: 'Anfrage zu groß.' });
+        }
+        const parsed = LobbyKickPlayerSchema.safeParse(data);
+        if (!parsed.success) {
+          return callback?.({ success: false, error: 'Ungültiger Teilnehmer.' });
+        }
+        try {
+          const currentLobby = manager.getLobbyBySocket(socket.id);
+          const currentPlayer = manager.getPlayerBySocket(socket.id);
+          if (!currentLobby || !currentPlayer) {
+            return callback?.({ success: false, error: 'Nicht in einer Lobby.' });
+          }
+
+          const res = manager.kickPlayer({
+            lobbyId: currentLobby.id,
+            playerId: currentPlayer.id,
+            targetPlayerId: parsed.data.targetPlayerId,
+            actionId: parsed.data.actionId,
+            expectedVersion: parsed.data.expectedVersion,
+          });
+          if (!res.success || !res.lobby) {
+            return callback?.({ success: false, error: res.error || 'Teilnehmer konnte nicht entfernt werden.' });
+          }
+
+          const safeLobby = sanitizeLobbyForClient(res.lobby);
+          if (!res.duplicate) {
+            if (res.kickedPlayer?.socketId) {
+              const targetSock = io.sockets.sockets.get(res.kickedPlayer.socketId);
+              if (targetSock) {
+                targetSock.emit(SOCKET_EVENTS.LOBBY_CLOSED, {
+                  lobbyId: res.lobby.id,
+                  code: res.lobby.code,
+                  reason: 'kicked',
+                  message: 'Du wurdest vom Host aus der Lobby entfernt.',
+                });
+                targetSock.leave(`lobby:${res.lobby.id}`);
+              }
+            }
+            emitLobbyEventPerViewer(res.lobby, SOCKET_EVENTS.LOBBY_UPDATED, (scopedLobby) => ({
+              lobby: scopedLobby,
+              message: `${res.kickedPlayer?.name || 'Ein Teilnehmer'} wurde entfernt.`,
+            }));
+            syncLobbyAutomations(res.lobby);
+            io.emit(SOCKET_EVENTS.LOBBY_LIST_UPDATED, { gameId: res.lobby.gameId });
+          }
+          callback?.({ success: true, lobby: safeLobby });
+        } catch (err: any) {
+          callback?.({ success: false, error: err?.message || 'Fehler beim Entfernen.' });
+        }
+      }
+    );
+
+    // 8d. Bot direkt in der Lobby hinzufügen
+    socket.on(
+      SOCKET_EVENTS.LOBBY_ADD_BOT,
+      async (
+        dataOrCallback: unknown,
+        maybeCallback?: (res: { success: boolean; lobby?: any; error?: string }) => void
+      ) => {
+        const { payload, callback } = unpackOptionalPayloadAndCallback(dataOrCallback, maybeCallback);
+        if (socket.data.superseded || isSocketSessionRevoked(socket)) {
+          return callback?.({ success: false, error: 'Veraltete Sitzung.' });
+        }
+        if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.LOBBY_ADD_BOT))) {
+          return callback?.({ success: false, error: 'Bitte kurz warten.' });
+        }
+        if (!isPayloadWithinLimit(payload, EVENT_MAX_PAYLOAD_BYTES[SOCKET_EVENTS.LOBBY_ADD_BOT])) {
+          return callback?.({ success: false, error: 'Anfrage zu groß.' });
+        }
+        const parsed = LobbyAddBotSchema.safeParse(payload);
+        if (!parsed.success) {
+          return callback?.({ success: false, error: 'Ungültige Anfrage.' });
+        }
+        try {
+          const currentLobby = manager.getLobbyBySocket(socket.id);
+          const currentPlayer = manager.getPlayerBySocket(socket.id);
+          if (!currentLobby || !currentPlayer) {
+            return callback?.({ success: false, error: 'Nicht in einer Lobby.' });
+          }
+          const res = manager.addBot({
+            lobbyId: currentLobby.id,
+            playerId: currentPlayer.id,
+            actionId: parsed.data.actionId,
+          });
+          if (!res.success || !res.lobby) {
+            return callback?.({ success: false, error: res.error || 'Bot konnte nicht hinzugefügt werden.' });
+          }
+          const safeLobby = sanitizeLobbyForClient(res.lobby);
+          if (!res.duplicate) {
+            emitLobbyEventPerViewer(res.lobby, SOCKET_EVENTS.LOBBY_UPDATED, (scopedLobby) => ({
+              lobby: scopedLobby,
+              message: `${res.bot?.name || 'Bot'} ist beigetreten.`,
+            }));
+            io.emit(SOCKET_EVENTS.LOBBY_LIST_UPDATED, { gameId: res.lobby.gameId });
+          }
+          callback?.({ success: true, lobby: safeLobby });
+        } catch (err: any) {
+          callback?.({ success: false, error: err?.message || 'Fehler beim Bot-Hinzufügen.' });
+        }
+      }
+    );
+
+    // 8e. Bot aus der Lobby entfernen
+    socket.on(
+      SOCKET_EVENTS.LOBBY_REMOVE_BOT,
+      async (
+        dataOrCallback: unknown,
+        maybeCallback?: (res: { success: boolean; lobby?: any; error?: string }) => void
+      ) => {
+        const { payload, callback } = unpackOptionalPayloadAndCallback(dataOrCallback, maybeCallback);
+        if (socket.data.superseded || isSocketSessionRevoked(socket)) {
+          return callback?.({ success: false, error: 'Veraltete Sitzung.' });
+        }
+        if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.LOBBY_REMOVE_BOT))) {
+          return callback?.({ success: false, error: 'Bitte kurz warten.' });
+        }
+        if (!isPayloadWithinLimit(payload, EVENT_MAX_PAYLOAD_BYTES[SOCKET_EVENTS.LOBBY_REMOVE_BOT])) {
+          return callback?.({ success: false, error: 'Anfrage zu groß.' });
+        }
+        const parsed = LobbyRemoveBotSchema.safeParse(payload);
+        if (!parsed.success) {
+          return callback?.({ success: false, error: 'Ungültige Anfrage.' });
+        }
+        try {
+          const currentLobby = manager.getLobbyBySocket(socket.id);
+          const currentPlayer = manager.getPlayerBySocket(socket.id);
+          if (!currentLobby || !currentPlayer) {
+            return callback?.({ success: false, error: 'Nicht in einer Lobby.' });
+          }
+          const res = manager.removeBot({
+            lobbyId: currentLobby.id,
+            playerId: currentPlayer.id,
+            botId: parsed.data.botId,
+            actionId: parsed.data.actionId,
+          });
+          if (!res.success || !res.lobby) {
+            return callback?.({ success: false, error: res.error || 'Bot konnte nicht entfernt werden.' });
+          }
+          const safeLobby = sanitizeLobbyForClient(res.lobby);
+          if (!res.duplicate) {
+            emitLobbyEventPerViewer(res.lobby, SOCKET_EVENTS.LOBBY_UPDATED, (scopedLobby) => ({
+              lobby: scopedLobby,
+            }));
+            io.emit(SOCKET_EVENTS.LOBBY_LIST_UPDATED, { gameId: res.lobby.gameId });
+          }
+          callback?.({ success: true, lobby: safeLobby });
+        } catch (err: any) {
+          callback?.({ success: false, error: err?.message || 'Fehler beim Bot-Entfernen.' });
+        }
+      }
+    );
+
+    // 8f. Zurück in die Wartelobby (ohne erneutes Beizutreten)
+    socket.on(
+      SOCKET_EVENTS.LOBBY_RETURN_TO_LOBBY,
+      async (
+        dataOrCallback: unknown,
+        maybeCallback?: (res: { success: boolean; lobby?: any; error?: string }) => void
+      ) => {
+        const { payload, callback } = unpackOptionalPayloadAndCallback(dataOrCallback, maybeCallback);
+        if (socket.data.superseded || isSocketSessionRevoked(socket)) {
+          return callback?.({ success: false, error: 'Veraltete Sitzung.' });
+        }
+        if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.LOBBY_RETURN_TO_LOBBY))) {
+          return callback?.({ success: false, error: 'Bitte kurz warten.' });
+        }
+        if (!isPayloadWithinLimit(payload, EVENT_MAX_PAYLOAD_BYTES[SOCKET_EVENTS.LOBBY_RETURN_TO_LOBBY])) {
+          return callback?.({ success: false, error: 'Anfrage zu groß.' });
+        }
+        const parsed = LobbyReturnToLobbySchema.safeParse(payload);
+        if (!parsed.success) {
+          return callback?.({ success: false, error: 'Ungültige Anfrage.' });
+        }
+        try {
+          const currentLobby = manager.getLobbyBySocket(socket.id);
+          const currentPlayer = manager.getPlayerBySocket(socket.id);
+          if (!currentLobby || !currentPlayer) {
+            return callback?.({ success: false, error: 'Nicht in einer Lobby.' });
+          }
+          const res = manager.returnToLobby({
+            lobbyId: currentLobby.id,
+            playerId: currentPlayer.id,
+            actionId: parsed.data.actionId,
+          });
+          if (!res.success || !res.lobby) {
+            return callback?.({ success: false, error: res.error || 'Rückkehr zur Lobby fehlgeschlagen.' });
+          }
+          const safeLobby = sanitizeLobbyForClient(res.lobby);
+          if (!res.duplicate) {
+            clearLobbyAutomations(res.lobby.id);
+            emitLobbyEventPerViewer(res.lobby, SOCKET_EVENTS.LOBBY_UPDATED, (scopedLobby) => ({
+              lobby: scopedLobby,
+              message: 'Zurück in der Lobby – bereit für die nächste Runde.',
+            }));
+            io.emit(SOCKET_EVENTS.LOBBY_LIST_UPDATED, { gameId: res.lobby.gameId });
+          }
+          callback?.({ success: true, lobby: safeLobby });
+        } catch (err: any) {
+          callback?.({ success: false, error: err?.message || 'Fehler bei Rückkehr zur Lobby.' });
+        }
+      }
+    );
+
+    // 8g. Einheitliches Host-Patch-Update
+    socket.on(
+      SOCKET_EVENTS.LOBBY_UPDATE,
+      async (
+        data: unknown,
+        callback?: (res: { success: boolean; lobby?: any; error?: string }) => void
+      ) => {
+        if (socket.data.superseded || isSocketSessionRevoked(socket)) {
+          return callback?.({ success: false, error: 'Veraltete Sitzung.' });
+        }
+        if (!(await consumeRateLimit(socket.id, SOCKET_EVENTS.LOBBY_UPDATE))) {
+          return callback?.({ success: false, error: 'Bitte kurz warten.' });
+        }
+        if (!isPayloadWithinLimit(data, EVENT_MAX_PAYLOAD_BYTES[SOCKET_EVENTS.LOBBY_UPDATE])) {
+          return callback?.({ success: false, error: 'Anfrage zu groß.' });
+        }
+        const parsed = LobbyUpdateSchema.safeParse(data);
+        if (!parsed.success) {
+          return callback?.({ success: false, error: 'Ungültige Lobby-Änderung.' });
+        }
+        try {
+          const currentLobby = manager.getLobbyBySocket(socket.id);
+          const currentPlayer = manager.getPlayerBySocket(socket.id);
+          if (!currentLobby || !currentPlayer) {
+            return callback?.({ success: false, error: 'Nicht in einer Lobby.' });
+          }
+          const res = manager.updateLobby({
+            lobbyId: currentLobby.id,
+            playerId: currentPlayer.id,
+            gameId: parsed.data.gameId,
+            isPrivate: parsed.data.isPrivate,
+            isTvMode: parsed.data.isTvMode,
+            settings: parsed.data.settings,
+            actionId: parsed.data.actionId,
+            expectedVersion: parsed.data.expectedVersion,
+          });
+          if (!res.success || !res.lobby) {
+            return callback?.({ success: false, error: res.error || 'Lobby konnte nicht aktualisiert werden.' });
+          }
+          const safeLobby = sanitizeLobbyForClient(res.lobby);
+          if (!res.duplicate) {
+            emitLobbyEventPerViewer(res.lobby, SOCKET_EVENTS.LOBBY_UPDATED, (scopedLobby) => ({
+              lobby: scopedLobby,
+            }));
+            io.emit(SOCKET_EVENTS.LOBBY_LIST_UPDATED, { gameId: res.lobby.gameId });
+          }
+          callback?.({ success: true, lobby: safeLobby });
+        } catch (err: any) {
+          callback?.({ success: false, error: err?.message || 'Fehler beim Aktualisieren der Lobby.' });
+        }
+      }
+    );
 
     // 9. Sicheres Wiederverbinden nach Disconnect / Reload / Tab-Wechsel
     socket.on(
