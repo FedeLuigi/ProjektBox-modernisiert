@@ -23,13 +23,16 @@ export default defineConfig({
         name: 'ProjektBox Smartphone Controller',
         short_name: 'ProjektBox',
         description: 'Spiele ProjektBox direkt mit deinem Smartphone als Touch-Controller oder mit Freunden.',
-        theme_color: '#0B1120',
-        background_color: '#0B1120',
+        theme_color: '#090A0F',
+        background_color: '#090A0F',
         display: 'standalone',
         orientation: 'any',
         lang: 'de',
         scope: '/',
         start_url: '/',
+        launch_handler: {
+          client_mode: 'focus-existing',
+        },
         categories: ['games', 'entertainment'],
         icons: [
           {

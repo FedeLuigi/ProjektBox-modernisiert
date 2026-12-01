@@ -51,6 +51,7 @@ export function App() {
   const [startingSimulationGameId, setStartingSimulationGameId] = useState<string | null>(null);
   const [simulationError, setSimulationError] = useState<string | null>(null);
   const [showTvJoinModal, setShowTvJoinModal] = useState(false);
+  const [tvJoinInitialTab, setTvJoinInitialTab] = useState<'rooms' | 'code' | 'qr'>('rooms');
   const [tvJoinError, setTvJoinError] = useState<string | null>(null);
   const [isJoiningLobby, setIsJoiningLobby] = useState(false);
 
@@ -516,6 +517,7 @@ export function App() {
             onOpenTvJoin={() => {
               triggerHaptic();
               setTvJoinError(null);
+              setTvJoinInitialTab('rooms');
               setShowTvJoinModal(true);
             }}
             onOpenActiveLobby={handleOpenActiveLobby}
@@ -566,6 +568,13 @@ export function App() {
                 onOpenTvJoin={() => {
                   triggerHaptic();
                   setTvJoinError(null);
+                  setTvJoinInitialTab('rooms');
+                  setShowTvJoinModal(true);
+                }}
+                onOpenTvQrScan={() => {
+                  triggerHaptic();
+                  setTvJoinError(null);
+                  setTvJoinInitialTab('qr');
                   setShowTvJoinModal(true);
                 }}
                 onToggleFavorite={handleToggleFavorite}
@@ -622,6 +631,7 @@ export function App() {
           onJoin={joinByCode}
           isJoining={isJoiningLobby}
           errorMessage={tvJoinError}
+          initialTab={tvJoinInitialTab}
         />
       )}
 

@@ -16,6 +16,7 @@ export interface CinemaHeroAndShelfProps {
   onSelectGameId?: (gameId: string) => void;
   onPlayGame: (game: Game) => void;
   onOpenTvJoin?: () => void;
+  onOpenTvQrScan?: () => void;
   onToggleFavorite: (gameId: string) => void;
   onSelectSection: (sec: NavSection) => void;
   onSearchChange: (q: string) => void;
@@ -48,6 +49,7 @@ export function CinemaHeroAndShelf({
   onSelectGameId,
   onPlayGame,
   onOpenTvJoin,
+  onOpenTvQrScan,
   onToggleFavorite,
   onSelectSection,
   onSearchChange,
@@ -192,14 +194,27 @@ export function CinemaHeroAndShelf({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenTvJoin}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-white px-4 text-xs sm:text-sm font-semibold tracking-wide text-[#090A0F] uppercase transition-colors hover:bg-white/92 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white cursor-pointer"
-          >
-            <QrCode className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span>BEITRETEN</span>
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {onOpenTvQrScan && (
+              <button
+                type="button"
+                onClick={onOpenTvQrScan}
+                aria-label="QR-Code direkt in der App scannen"
+                title="QR-Code direkt in der App scannen"
+                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.09] text-white transition-colors hover:bg-white/[0.17] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white cursor-pointer"
+              >
+                <QrCode className="h-4 w-4 shrink-0" aria-hidden="true" />
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onOpenTvJoin}
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-white px-4 text-xs sm:text-sm font-semibold tracking-wide text-[#090A0F] uppercase transition-colors hover:bg-white/92 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white cursor-pointer"
+            >
+              <span>BEITRETEN</span>
+            </button>
+          </div>
         </div>
       )}
 

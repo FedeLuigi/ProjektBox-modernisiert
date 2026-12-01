@@ -24,6 +24,7 @@ interface TvJoinModalProps {
   onJoin: (code: string) => Promise<void> | void;
   isJoining?: boolean;
   errorMessage?: string | null;
+  initialTab?: HubTab;
 }
 
 export function TvJoinModal({
@@ -32,6 +33,7 @@ export function TvJoinModal({
   onJoin,
   isJoining = false,
   errorMessage = null,
+  initialTab = 'rooms',
 }: TvJoinModalProps) {
   const headingId = useId();
   const roomsTabId = useId();
@@ -66,6 +68,11 @@ export function TvJoinModal({
       setIsLoadingLobbies(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setActiveTab(initialTab);
+  }, [isOpen, initialTab]);
 
   useEffect(() => {
     if (!isOpen) return;
