@@ -560,18 +560,26 @@ export function TvLobbyScreen({
             </div>
           ) : isPairingOnly ? (
             <div className="my-auto mx-auto flex flex-col items-center justify-center gap-7 text-center">
-              <div className="relative p-3 animate-tv-qr-bracket">
-                <span aria-hidden="true" className="absolute top-0 left-0 h-7 w-7 rounded-tl-xl border-t-[3px] border-l-[3px] border-[#E50914]" />
-                <span aria-hidden="true" className="absolute top-0 right-0 h-7 w-7 rounded-tr-xl border-t-[3px] border-r-[3px] border-[#E50914]" />
-                <span aria-hidden="true" className="absolute bottom-0 left-0 h-7 w-7 rounded-bl-xl border-b-[3px] border-l-[3px] border-[#E50914]" />
-                <span aria-hidden="true" className="absolute bottom-0 right-0 h-7 w-7 rounded-br-xl border-b-[3px] border-r-[3px] border-[#E50914]" />
+              <div className="relative p-3.5 animate-tv-qr-bracket">
+                <div
+                  aria-hidden="true"
+                  className="animate-tv-qr-halo pointer-events-none absolute -inset-6 rounded-3xl bg-[radial-gradient(circle,rgba(229,9,20,0.34)_0%,transparent_70%)] blur-xl"
+                />
+                <span aria-hidden="true" className="absolute top-0 left-0 h-8 w-8 rounded-tl-xl border-t-[3px] border-l-[3px] border-[#E50914]" />
+                <span aria-hidden="true" className="absolute top-0 right-0 h-8 w-8 rounded-tr-xl border-t-[3px] border-r-[3px] border-[#E50914]" />
+                <span aria-hidden="true" className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-xl border-b-[3px] border-l-[3px] border-[#E50914]" />
+                <span aria-hidden="true" className="absolute bottom-0 right-0 h-8 w-8 rounded-br-xl border-b-[3px] border-r-[3px] border-[#E50914]" />
 
-                <div className="animate-tv-qr-assemble rounded-2xl bg-white p-5 lg:p-6 shadow-[0_24px_70px_rgba(229,9,20,0.22)]">
+                <div className="animate-tv-qr-assemble relative overflow-hidden rounded-2xl bg-white p-5 lg:p-6 shadow-[0_24px_70px_rgba(229,9,20,0.24)]">
                   <canvas
                     ref={qrCanvasRef}
                     data-join-url={joinUrl}
                     aria-label={`QR-Code zum Beitreten: ${joinUrl}`}
                     className="block h-[clamp(220px,42vh,360px)] w-[clamp(220px,42vh,360px)]"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="animate-tv-qr-scanline pointer-events-none absolute right-4 left-4 h-[2px] rounded-full bg-[#E50914]/60 shadow-[0_0_12px_rgba(229,9,20,0.7)]"
                   />
                 </div>
               </div>
@@ -579,7 +587,7 @@ export function TvLobbyScreen({
               <div className="animate-tv-scan-label flex flex-col items-center gap-2">
                 <h1
                   id={headingId}
-                  className="font-arcade text-3xl sm:text-4xl lg:text-5xl tracking-[0.18em] text-white uppercase"
+                  className="font-arcade animate-tv-scan-shimmer text-3xl sm:text-4xl lg:text-5xl tracking-[0.18em] uppercase"
                 >
                   SCANNE MICH
                 </h1>

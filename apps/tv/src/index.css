@@ -103,14 +103,81 @@
   }
 }
 
+@keyframes tv-qr-bracket-breathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.028);
+    opacity: 1;
+  }
+}
+
+@keyframes tv-qr-halo {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes tv-qr-scanline {
+  0%, 100% {
+    top: 8%;
+    opacity: 0.25;
+  }
+  50% {
+    top: 90%;
+    opacity: 0.75;
+  }
+}
+
+@keyframes tv-scan-shimmer {
+  0% {
+    background-position: 0% 50%;
+    transform: scale(1);
+  }
+  50% {
+    background-position: 100% 50%;
+    transform: scale(1.03);
+  }
+  100% {
+    background-position: 0% 50%;
+    transform: scale(1);
+  }
+}
+
 .animate-tv-qr-assemble {
   animation: tv-qr-assemble 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .animate-tv-qr-bracket {
-  animation: tv-qr-bracket 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation:
+    tv-qr-bracket 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards,
+    tv-qr-bracket-breathe 2.8s ease-in-out 0.7s infinite;
+}
+
+.animate-tv-qr-halo {
+  animation: tv-qr-halo 3.2s ease-in-out infinite;
+}
+
+.animate-tv-qr-scanline {
+  animation: tv-qr-scanline 2.8s ease-in-out 0.8s infinite;
 }
 
 .animate-tv-scan-label {
   animation: tv-scan-label 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-tv-scan-shimmer {
+  background: linear-gradient(90deg, #ffffff 0%, #ffffff 35%, #ff6b73 50%, #ffffff 65%, #ffffff 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: tv-scan-shimmer 3.2s ease-in-out 0.9s infinite;
 }
