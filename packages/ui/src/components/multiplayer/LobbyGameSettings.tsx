@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import {
   ArrowLeft,
+  Bot,
   ChevronDown,
   ChevronUp,
   Clock,
@@ -8,6 +9,7 @@ import {
   Crown,
   Hand,
   Layers,
+  Loader2,
   Lock,
   Palette,
   Pencil,
@@ -653,6 +655,12 @@ interface LobbyOptionsModalProps {
   gameId: string;
   settings?: Record<string, any>;
   isHost: boolean;
+  canManageBots?: boolean;
+  botCount?: number;
+  playerCount?: number;
+  maxPlayers?: number;
+  isUpdatingBot?: boolean;
+  onAddBot?: () => void;
   onUpdate: (newSettings: Record<string, any>) => void;
   onClose: () => void;
 }
@@ -666,6 +674,12 @@ export function LobbyOptionsModal({
   gameId,
   settings,
   isHost,
+  canManageBots = false,
+  botCount = 0,
+  playerCount,
+  maxPlayers,
+  isUpdatingBot = false,
+  onAddBot,
   onUpdate,
   onClose,
 }: LobbyOptionsModalProps) {
@@ -744,6 +758,38 @@ export function LobbyOptionsModal({
             alwaysOpen={true}
             onUpdate={onUpdate}
           />
+
+          {canManageBots && onAddBot && (
+            <div className="flex w-full max-w-md items-center justify-between gap-4 border-t border-white/10 pt-4">
+              <div className="flex items-center gap-2.5 text-left">
+                <Bot className="h-4 w-4 shrink-0 text-sky-400" aria-hidden="true" />
+                <div className="flex flex-col">
+                  <span className="font-arcade text-xs sm:text-sm tracking-wider text-white uppercase">
+                    BOTS{botCount > 0 ? ` (${botCount})` : ''}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={
+                  isUpdatingBot ||
+                  (typeof maxPlayers === 'number' &&
+                    typeof playerCount === 'number' &&
+                    playerCount >= maxPlayers)
+                }
+                onClick={onAddBot}
+                className="font-arcade inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-4 text-xs tracking-wider text-white uppercase transition-colors hover:bg-white/[0.16] disabled:opacity-45 cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              >
+                {isUpdatingBot ? (
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Bot className="h-4 w-4 shrink-0 text-sky-400" aria-hidden="true" />
+                )}
+                <span>+ BOT</span>
+              </button>
+            </div>
+          )}
 
           <div className="pt-2 w-full sm:w-64">
             <button

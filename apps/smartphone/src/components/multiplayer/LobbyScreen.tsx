@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Bot,
   Check,
   Copy,
   Gamepad2,
@@ -586,36 +585,20 @@ export function LobbyScreen({
                   </OpenButton>
                 )}
 
-                {canManageLobby && (
-                  <OpenButton
-                    size="lg"
-                    variant="secondary"
-                    disabled={isConnectionBlocked || isUpdatingBot || activePlayers.length >= maxPlayers}
-                    onClick={() => void handleAddBot()}
-                    aria-label="Bot hinzufügen"
-                    className="min-h-[48px] h-12 shrink-0 px-3 sm:px-3.5"
-                  >
-                    {isUpdatingBot ? (
-                      <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <Bot className="h-4 w-4 shrink-0 text-sky-400" aria-hidden="true" />
-                    )}
-                    <span className="hidden sm:inline">+ BOT</span>
-                  </OpenButton>
-                )}
-
                 {!isTvControlledGuest && (
                   <OpenButton
                     size="lg"
                     variant="secondary"
                     onClick={() => setIsOptionsOpen(true)}
-                    className="min-h-[48px] h-12 shrink-0 px-3.5 sm:px-4"
+                    aria-label="Optionen"
+                    title="Optionen"
+                    className="min-h-[48px] h-12 shrink-0 px-3 sm:px-4"
                   >
                     <SlidersHorizontal
                       className="h-4 w-4 shrink-0 text-[#FBBF24]"
                       aria-hidden="true"
                     />
-                    <span>OPTIONEN</span>
+                    <span className="hidden sm:inline">OPTIONEN</span>
                   </OpenButton>
                 )}
 
@@ -659,6 +642,12 @@ export function LobbyScreen({
           gameId={currentLobby.gameId}
           settings={currentLobby.settings}
           isHost={canEditSettings}
+          canManageBots={canManageLobby}
+          botCount={activePlayers.filter((p) => p.isBot).length}
+          playerCount={activePlayers.length}
+          maxPlayers={maxPlayers}
+          isUpdatingBot={isUpdatingBot}
+          onAddBot={() => void handleAddBot()}
           onUpdate={handleUpdateSettings}
           onClose={() => setIsOptionsOpen(false)}
         />

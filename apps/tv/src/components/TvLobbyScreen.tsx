@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
-  Bot,
   Gamepad2,
-  Loader2,
   RefreshCw,
 } from 'lucide-react';
 import type { Lobby } from '@projektbox/shared/types';
@@ -652,8 +650,9 @@ export function TvLobbyScreen({
                 {!hasRemoteHost && (
                   <div className="flex flex-col gap-3.5 border-t border-white/12 pt-6">
                     {canManageLobbyControls && (
-                      <div className="grid grid-cols-3 gap-2.5">
+                      <div className="w-full">
                         <OpenButton
+                          fullWidth
                           size="lg"
                           variant="secondary"
                           disabled={isConnectionBlocked || isSwitchingGame}
@@ -662,21 +661,6 @@ export function TvLobbyScreen({
                         >
                           <Gamepad2 className="h-4 w-4 shrink-0 text-[#FBBF24]" aria-hidden="true" />
                           <span>SPIEL</span>
-                        </OpenButton>
-
-                        <OpenButton
-                          size="lg"
-                          variant="secondary"
-                          disabled={isConnectionBlocked || isUpdatingBot || activePlayers.length >= maxPlayers}
-                          onClick={() => void handleAddBot()}
-                          className="h-12 text-xs lg:text-sm"
-                        >
-                          {isUpdatingBot ? (
-                            <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
-                          ) : (
-                            <Bot className="h-4 w-4 shrink-0 text-sky-400" aria-hidden="true" />
-                          )}
-                          <span>+ BOT</span>
                         </OpenButton>
                       </div>
                     )}
@@ -709,6 +693,12 @@ export function TvLobbyScreen({
           gameId={activeGame.id}
           settings={currentLobby.settings}
           isHost={true}
+          canManageBots={canManageLobbyControls}
+          botCount={activePlayers.filter((p) => p.isBot).length}
+          playerCount={activePlayers.length}
+          maxPlayers={maxPlayers}
+          isUpdatingBot={isUpdatingBot}
+          onAddBot={() => void handleAddBot()}
           onUpdate={(s) => void handleUpdateSettings(s)}
           onClose={() => setIsOptionsOpen(false)}
         />
