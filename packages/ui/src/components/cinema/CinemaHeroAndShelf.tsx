@@ -81,101 +81,111 @@ export function CinemaHeroAndShelf({
   const isHeroFavorite = heroGame ? favoriteIds.includes(heroGame.id) : false;
   const totalCountHint = allGamesCount ?? filterCounts.all;
 
-  return (
-    <div className="mx-auto flex w-full max-w-[1600px] flex-1 min-h-0 flex-col gap-2.5 sm:gap-4 landscape:gap-2 px-1 sm:px-2 lg:px-4 pb-2 landscape:pb-1">
-      {/* 1. Filter-Tabs & kompakte Suche */}
-      <div className="flex w-full shrink-0 flex-nowrap items-center justify-between gap-2 sm:gap-4">
-        <nav
-          aria-label="Spielefilter"
-          className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-1 sm:gap-2.5 lg:gap-4 overflow-x-auto py-0.5"
-        >
-          {FILTER_TABS.map((tab) => {
-            const active = activeSection === tab.id;
-            const count = tab.id === 'all' ? (filterCounts.all ?? totalCountHint) : filterCounts[tab.id];
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onSelectSection(tab.id)}
-                className={`relative inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-xs sm:text-sm lg:text-base font-semibold tracking-wider uppercase whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white cursor-pointer ${
-                  active ? 'text-white' : 'text-white/55 hover:text-white/90'
-                }`}
-              >
-                <span>{tab.label}</span>
-                {typeof count === 'number' && count > 0 && (
-                  <span className="text-[11px] sm:text-xs tabular-nums text-white/45">
-                    {count}
-                  </span>
-                )}
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute right-2.5 bottom-1 left-2.5 h-[3px] rounded-full bg-[#E50914]"
-                  />
-                )}
-              </button>
-            );
-          })}
-        </nav>
+  const navigationBar = (
+    <div
+      className={`flex w-full shrink-0 flex-nowrap items-center justify-between gap-2 sm:gap-4 ${
+        mode === 'smartphone'
+          ? 'mt-auto border-t border-white/10 bg-[#090A0F]/92 pt-1.5 backdrop-blur-xl'
+          : ''
+      }`}
+    >
+      <nav
+        aria-label="Spielefilter"
+        className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-0.5 sm:gap-2.5 lg:gap-4 overflow-x-auto py-0.5"
+      >
+        {FILTER_TABS.map((tab) => {
+          const active = activeSection === tab.id;
+          const count = tab.id === 'all' ? (filterCounts.all ?? totalCountHint) : filterCounts[tab.id];
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onSelectSection(tab.id)}
+              className={`relative inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full px-2 sm:px-3 text-[11px] sm:text-sm lg:text-base font-semibold tracking-wider uppercase whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white cursor-pointer ${
+                active ? 'text-white' : 'text-white/55 hover:text-white/90'
+              }`}
+            >
+              <span>{tab.label}</span>
+              {typeof count === 'number' && count > 0 && (
+                <span className="text-[11px] sm:text-xs tabular-nums text-white/45">
+                  {count}
+                </span>
+              )}
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-2.5 bottom-1 left-2.5 h-[3px] rounded-full bg-[#E50914]"
+                />
+              )}
+            </button>
+          );
+        })}
+      </nav>
 
-        {/* Suchfeld: Auf Smartphone optional kompakt klappbar, auf Desktop/TV direkt sichtbar */}
-        {mode === 'smartphone' && !isSearchExpanded && searchQuery.length === 0 ? (
+      {/* Suchfeld: Auf Smartphone optional kompakt klappbar, auf Desktop/TV direkt sichtbar */}
+      {mode === 'smartphone' && !isSearchExpanded && searchQuery.length === 0 ? (
+        <button
+          type="button"
+          onClick={() => {
+            setIsSearchExpanded(true);
+            requestAnimationFrame(() => searchInputRef.current?.focus());
+          }}
+          aria-label="Suche öffnen"
+          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.08] text-white/85 transition-colors hover:bg-white/[0.16] hover:text-white active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white cursor-pointer sm:hidden"
+        >
+          <Search className="h-4 w-4" aria-hidden="true" />
+        </button>
+      ) : null}
+
+      <div
+        className={`tv-search-box min-h-[44px] shrink-0 items-center rounded-full border border-white/15 bg-white/[0.07] px-3.5 transition-colors focus-within:border-white/45 focus-within:bg-white/[0.1] ${
+          mode === 'smartphone' && !isSearchExpanded && searchQuery.length === 0
+            ? 'hidden sm:flex sm:w-56 md:w-64'
+            : 'flex w-44 min-[420px]:w-52 sm:w-60 lg:w-72'
+        }`}
+      >
+        <Search className="mr-2 h-4 w-4 shrink-0 text-white/55" aria-hidden="true" />
+        <input
+          ref={searchInputRef}
+          type="text"
+          value={searchQuery}
+          onChange={(e) => onSearchChange(e.target.value)}
+          onBlur={() => {
+            if (mode === 'smartphone' && searchQuery.length === 0) {
+              setIsSearchExpanded(false);
+            }
+          }}
+          placeholder="SPIEL FINDEN..."
+          aria-label="Spiele durchsuchen"
+          data-tv-search-input={mode === 'tv' ? 'true' : undefined}
+          className="w-full min-w-0 border-0 bg-transparent text-xs sm:text-sm font-medium tracking-wide text-white placeholder:text-white/45 uppercase focus:outline-none"
+        />
+        {(searchQuery.length > 0 || (mode === 'smartphone' && isSearchExpanded)) && (
           <button
             type="button"
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
-              setIsSearchExpanded(true);
-              requestAnimationFrame(() => searchInputRef.current?.focus());
-            }}
-            aria-label="Suche öffnen"
-            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.08] text-white/85 transition-colors hover:bg-white/[0.16] hover:text-white active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white cursor-pointer sm:hidden"
-          >
-            <Search className="h-4 w-4" aria-hidden="true" />
-          </button>
-        ) : null}
-
-        <div
-          className={`tv-search-box min-h-[44px] shrink-0 items-center rounded-full border border-white/15 bg-white/[0.07] px-3.5 transition-colors focus-within:border-white/45 focus-within:bg-white/[0.1] ${
-            mode === 'smartphone' && !isSearchExpanded && searchQuery.length === 0
-              ? 'hidden sm:flex sm:w-56 md:w-64'
-              : 'flex w-44 min-[420px]:w-52 sm:w-60 lg:w-72'
-          }`}
-        >
-          <Search className="mr-2 h-4 w-4 shrink-0 text-white/55" aria-hidden="true" />
-          <input
-            ref={searchInputRef}
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            onBlur={() => {
-              if (mode === 'smartphone' && searchQuery.length === 0) {
+              if (searchQuery.length > 0) {
+                onSearchChange('');
+              } else {
                 setIsSearchExpanded(false);
               }
             }}
-            placeholder="SPIEL FINDEN..."
-            aria-label="Spiele durchsuchen"
-            data-tv-search-input={mode === 'tv' ? 'true' : undefined}
-            className="w-full min-w-0 border-0 bg-transparent text-xs sm:text-sm font-medium tracking-wide text-white placeholder:text-white/45 uppercase focus:outline-none"
-          />
-          {(searchQuery.length > 0 || (mode === 'smartphone' && isSearchExpanded)) && (
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => {
-                if (searchQuery.length > 0) {
-                  onSearchChange('');
-                } else {
-                  setIsSearchExpanded(false);
-                }
-              }}
-              aria-label={searchQuery.length > 0 ? 'Suche löschen' : 'Suche schließen'}
-              className="-mr-2 inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-white/65 hover:text-white focus-visible:outline-2 focus-visible:outline-white cursor-pointer"
-            >
-              <X className="h-4 w-4" aria-hidden="true" />
-            </button>
-          )}
-        </div>
+            aria-label={searchQuery.length > 0 ? 'Suche löschen' : 'Suche schließen'}
+            className="-mr-2 inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-white/65 hover:text-white focus-visible:outline-2 focus-visible:outline-white cursor-pointer"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
       </div>
+    </div>
+  );
+
+  return (
+    <div className="mx-auto flex w-full max-w-[1600px] flex-1 min-h-0 flex-col gap-2.5 sm:gap-4 landscape:gap-2 px-1 sm:px-2 lg:px-4 pb-1 landscape:pb-1">
+      {/* 1. TV: Filter-Tabs & kompakte Suche oben */}
+      {mode === 'tv' && navigationBar}
 
       {/* 2. Optionales Smartphone Quick-Connect Banner (im Landscape bereits im Header) */}
       {mode === 'smartphone' && onOpenTvJoin && (
@@ -219,7 +229,11 @@ export function CinemaHeroAndShelf({
           </button>
         </div>
       ) : (
-        <div className="flex flex-1 min-h-0 flex-col justify-between gap-3 sm:gap-5 landscape:overflow-y-auto landscape:no-scrollbar landscape:justify-start landscape:gap-3">
+        <div
+          className={`flex flex-1 min-h-0 flex-col justify-between gap-3 sm:gap-5 landscape:overflow-y-auto landscape:no-scrollbar landscape:justify-start landscape:gap-3 ${
+            mode === 'smartphone' ? 'overflow-y-auto no-scrollbar' : ''
+          }`}
+        >
           {/* 3. Netflix Hero Stage (TV & Smartphone) */}
           <section
             aria-label={`Ausgewähltes Spiel: ${heroGame.title}`}
@@ -403,6 +417,9 @@ export function CinemaHeroAndShelf({
           </section>
         </div>
       )}
+
+      {/* Smartphone: Filter-Tabs & Suche daumenfreundlich am unteren Rand */}
+      {mode === 'smartphone' && navigationBar}
     </div>
   );
 }

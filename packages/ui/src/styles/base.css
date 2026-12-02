@@ -1114,3 +1114,67 @@ body::-webkit-scrollbar,
   font-family: 'Caveat', 'Fredoka', cursive, sans-serif;
   letter-spacing: 0.01em;
 }
+
+/* ─── CINEMA APP-START ANIMATION (SPLASH) ─── */
+@keyframes splash-emblem-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.76) translateY(8px);
+    filter: blur(6px);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.04) translateY(0);
+    filter: blur(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes splash-halo-pulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.08);
+  }
+}
+
+@keyframes splash-shimmer {
+  0% {
+    background-position: -120% 50%;
+  }
+  100% {
+    background-position: 220% 50%;
+  }
+}
+
+.animate-splash-emblem {
+  animation: splash-emblem-in 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-splash-halo {
+  animation: splash-halo-pulse 1.8s ease-in-out infinite;
+}
+
+.animate-splash-shimmer {
+  background: linear-gradient(110deg, #ffffff 0%, #ffffff 38%, #ff6b73 50%, #ffffff 62%, #ffffff 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: splash-shimmer 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-splash-emblem,
+  .animate-splash-halo,
+  .animate-splash-shimmer {
+    animation: none !important;
+  }
+}

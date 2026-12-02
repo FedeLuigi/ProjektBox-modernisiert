@@ -495,25 +495,23 @@ export function LobbyScreen({
 
   const titleBlock = (
     <div className="lobby-landscape-hide-title flex flex-col items-center gap-2 text-center">
-      <div className="flex flex-wrap items-center justify-center gap-2.5">
-        <div className="flex flex-col items-center gap-1">
-          <h1 className="lobby-landscape-title font-arcade text-xl sm:text-3xl lg:text-[38px] leading-tight tracking-wider text-white uppercase">
-            {activeGame.title}
-          </h1>
-          <span aria-hidden="true" className="h-[2px] w-12 rounded-full bg-[#E50914]" />
-        </div>
-
-        {canManageLobby && (
-          <button
-            type="button"
-            onClick={() => setIsGameSwitcherOpen(true)}
-            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-3.5 text-xs font-semibold tracking-wider text-white uppercase transition-colors hover:bg-white/[0.16] cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-          >
-            <Gamepad2 className="h-4 w-4 shrink-0 text-white/80" aria-hidden="true" />
-            <span>SPIEL WECHSELN</span>
-          </button>
-        )}
+      <div className="flex flex-col items-center gap-1">
+        <h1 className="lobby-landscape-title font-arcade text-xl sm:text-3xl lg:text-[38px] leading-tight tracking-wider text-white uppercase">
+          {activeGame.title}
+        </h1>
+        <span aria-hidden="true" className="h-[2px] w-12 rounded-full bg-[#E50914]" />
       </div>
+
+      {canManageLobby && (
+        <button
+          type="button"
+          onClick={() => setIsGameSwitcherOpen(true)}
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-3.5 text-xs font-semibold tracking-wider text-white uppercase transition-colors hover:bg-white/[0.16] cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        >
+          <Gamepad2 className="h-4 w-4 shrink-0 text-white/80" aria-hidden="true" />
+          <span>SPIEL WECHSELN</span>
+        </button>
+      )}
     </div>
   );
 
@@ -695,13 +693,17 @@ export function LobbyScreen({
             </div>
           ) : (
             <div className="lobby-landscape-wrap flex flex-1 min-h-0 w-full flex-col justify-between gap-4 sm:gap-6">
-              <div className="lobby-landscape-grid my-auto grid w-full grid-cols-1 md:grid-cols-2 items-center gap-6 md:gap-10">
-                <div className="lobby-landscape-left flex flex-col items-center gap-4">
-                  {titleBlock}
+              {/* Titel mittig ganz oben im Open-Design */}
+              <div className="shrink-0 pt-1 sm:pt-2">{titleBlock}</div>
+
+              <div className="lobby-landscape-grid flex-1 min-h-0 grid w-full grid-cols-1 md:grid-cols-2 items-center content-evenly gap-8 md:gap-12 overflow-y-auto no-scrollbar py-2">
+                <div className="lobby-landscape-left flex flex-col items-center justify-center gap-4">
                   {inviteBlock}
                 </div>
 
-                <div className="lobby-landscape-right flex flex-col gap-4">{playersBlock}</div>
+                <div className="lobby-landscape-right flex flex-col justify-center gap-4">
+                  {playersBlock}
+                </div>
               </div>
 
               {/* Fußzeile: SCHLIESSEN/VERLASSEN, + BOT, OPTIONEN, ZU DEN SPIELEN & Primäraktion >= 48px */}

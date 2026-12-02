@@ -140,21 +140,11 @@ export function LobbyPlayersGrid({
                       <WifiOff className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
                       <span>OFFLINE</span>
                     </span>
-                  ) : p.isHost ? (
-                    <span className="font-arcade inline-flex items-center gap-1 rounded-full border border-[#E50914]/40 bg-[#E50914]/20 px-2.5 py-0.5 text-[9px] sm:text-[10px] tracking-wider text-white uppercase">
-                      <Crown className="h-2.5 w-2.5 shrink-0 fill-current text-[#E50914]" aria-hidden="true" />
-                      <span>HOST</span>
-                    </span>
-                  ) : p.isReady ? (
-                    <span className="font-arcade inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/18 px-2.5 py-0.5 text-[9px] sm:text-[10px] tracking-wider text-emerald-300 uppercase">
-                      <Check className="h-2.5 w-2.5 shrink-0 stroke-[3]" aria-hidden="true" />
-                      <span>BEREIT</span>
-                    </span>
-                  ) : (
+                  ) : !p.isReady && !p.isHost ? (
                     <span className="font-arcade inline-flex items-center rounded-full bg-white/[0.07] px-2.5 py-0.5 text-[9px] sm:text-[10px] tracking-wider text-white/55 uppercase">
                       WARTET
                     </span>
-                  )}
+                  ) : null}
                 </div>
 
                 {(showTransferHost || (canKickPlayers && onKickPlayer && !isMe && !p.isHost && !p.isTvScreen)) && (

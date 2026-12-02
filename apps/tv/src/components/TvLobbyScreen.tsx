@@ -478,13 +478,67 @@ export function TvLobbyScreen({
         {/* Hauptbühne */}
         <main className="flex flex-1 min-h-0 w-full flex-col overflow-y-auto px-2 py-4 lg:py-6">
           {!currentLobby ? (
-            <div className="my-auto flex flex-col items-center gap-5 text-center">
+            <div className="my-auto flex flex-col items-center justify-center gap-7 text-center">
               {isCreating ? (
                 <>
-                  <Loader2 className="h-12 w-12 animate-spin text-[#FBBF24]" aria-hidden="true" />
-                  <span className="font-arcade text-lg lg:text-xl tracking-wider text-[#CBD5E1] uppercase">
-                    TV-RAUM WIRD ERSTELLT...
-                  </span>
+                  <div className="relative flex items-center justify-center p-5">
+                    <div
+                      aria-hidden="true"
+                      className="animate-tv-qr-halo pointer-events-none absolute -inset-6 rounded-[40px] bg-[#E50914]/20 blur-2xl"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="animate-tv-qr-bracket pointer-events-none absolute top-0 left-0 h-8 w-8 rounded-tl-2xl border-t-[3px] border-l-[3px] border-[#E50914]"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="animate-tv-qr-bracket pointer-events-none absolute top-0 right-0 h-8 w-8 rounded-tr-2xl border-t-[3px] border-r-[3px] border-[#E50914]"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="animate-tv-qr-bracket pointer-events-none absolute bottom-0 left-0 h-8 w-8 rounded-bl-2xl border-b-[3px] border-l-[3px] border-[#E50914]"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="animate-tv-qr-bracket pointer-events-none absolute right-0 bottom-0 h-8 w-8 rounded-br-2xl border-r-[3px] border-b-[3px] border-[#E50914]"
+                    />
+
+                    <div className="relative flex h-[clamp(220px,42vh,360px)] w-[clamp(220px,42vh,360px)] items-center justify-center overflow-hidden rounded-3xl border border-white/15 bg-white/[0.04] p-6 shadow-[0_24px_60px_rgba(2,6,23,0.65)] backdrop-blur-md">
+                      {/* Animiertes QR-Morph-Raster während der Raum erstellt wird */}
+                      <div
+                        aria-hidden="true"
+                        className="grid h-full w-full grid-cols-5 grid-rows-5 gap-2.5 opacity-75"
+                      >
+                        {Array.from({ length: 25 }).map((_, idx) => {
+                          const isFinder =
+                            idx === 0 || idx === 4 || idx === 20;
+                          return (
+                            <div
+                              key={idx}
+                              style={{ animationDelay: `${(idx % 5) * 90}ms` }}
+                              className={`rounded-md animate-pulse ${
+                                isFinder
+                                  ? 'border-2 border-[#E50914]/80 bg-[#E50914]/20'
+                                  : idx % 2 === 0
+                                    ? 'bg-white/25'
+                                    : 'bg-white/10'
+                              }`}
+                            />
+                          );
+                        })}
+                      </div>
+                      <div
+                        aria-hidden="true"
+                        className="animate-tv-qr-scanline pointer-events-none absolute right-4 left-4 h-[2px] rounded-full bg-[#E50914]/80 shadow-[0_0_14px_rgba(229,9,20,0.85)]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col items-center gap-2">
+                    <span className="font-arcade animate-tv-scan-shimmer text-2xl sm:text-3xl lg:text-4xl tracking-[0.16em] uppercase">
+                      QR-CODE WIRD GELADEN…
+                    </span>
+                  </div>
                 </>
               ) : (
                 <>

@@ -5,7 +5,7 @@ interface SplashScreenProps {
   onPrepareExit?: () => void;
 }
 
-const BOOT_DURATION_MS = 520;
+const BOOT_DURATION_MS = 820;
 const BOOT_REDUCED_MS = 180;
 const FADE_OUT_MS = 200;
 const FADE_OUT_REDUCED_MS = 100;
@@ -226,9 +226,9 @@ export function SplashScreen({ onFinish, onPrepareExit }: SplashScreenProps) {
         />
       </div>
 
-      {/* Fokussierter Cinema-Schriftzug mit feinem rotem Lichtstreifen */}
+      {/* Fokussierter Cinema-Schriftzug mit PB-Emblem und rotem Lichtstreifen */}
       <div
-        className={`relative z-10 flex flex-col items-center gap-4 landscape:gap-2.5 text-center ${
+        className={`relative z-10 flex flex-col items-center gap-4 sm:gap-5 landscape:gap-2.5 text-center ${
           prefersReducedMotion
             ? 'transition-opacity duration-100'
             : 'transition-[opacity,transform] duration-200 ease-out'
@@ -240,11 +240,45 @@ export function SplashScreen({ onFinish, onPrepareExit }: SplashScreenProps) {
               : 'opacity-0 translate-y-1.5'
         }`}
       >
+        {/* Animiertes Cinema-Emblem */}
+        <div className="relative flex items-center justify-center">
+          <div
+            aria-hidden="true"
+            className="animate-splash-halo pointer-events-none absolute -inset-4 rounded-full bg-[#E50914]/25 blur-2xl"
+          />
+          <div
+            className={`relative flex h-16 w-16 sm:h-20 sm:w-20 landscape:h-12 landscape:w-12 items-center justify-center rounded-2xl border border-[#E50914]/70 bg-[#0E1018]/95 shadow-[0_0_32px_rgba(229,9,20,0.45),inset_0_1px_0_rgba(255,255,255,0.12)] ${
+              prefersReducedMotion ? '' : 'animate-splash-emblem'
+            }`}
+          >
+            <svg
+              viewBox="0 0 64 64"
+              className="h-9 w-9 sm:h-11 sm:w-11 landscape:h-7 landscape:w-7"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M15 16h16c7 0 12 4.5 12 11s-5 11-12 11h-9v14h-7V16zm7 6v10h8.5c3.5 0 5.5-2 5.5-5s-2-5-5.5-5H22z"
+                fill="#FFFFFF"
+              />
+              <path d="M24 23.5l7 3.5-7 3.5v-7z" fill="#E50914" />
+              <path
+                d="M36 33h8.5c5.8 0 10 3.3 10 8.5 0 5.6-4.2 9.5-10.5 9.5H36V33zm6.5 5v8h2.2c2.8 0 4.3-1.4 4.3-4s-1.5-4-4.3-4h-2.2z"
+                fill="#FFFFFF"
+                opacity="0.9"
+              />
+            </svg>
+          </div>
+        </div>
+
         <h1 className="font-arcade text-4xl sm:text-6xl md:text-7xl landscape:text-4xl leading-none tracking-[0.08em] text-white uppercase">
-          PROJEKT <span className="text-[#E50914]">BOX</span>
+          <span className={prefersReducedMotion ? 'text-white' : 'animate-splash-shimmer'}>
+            PROJEKT
+          </span>{' '}
+          <span className="text-[#E50914] drop-shadow-[0_0_18px_rgba(229,9,20,0.45)]">BOX</span>
         </h1>
 
-        <div className="relative mt-1 flex w-52 sm:w-72 flex-col items-center gap-2.5">
+        <div className="relative mt-0.5 flex w-52 sm:w-72 flex-col items-center gap-2">
           <div className="h-[3px] w-full overflow-hidden rounded-full bg-white/10">
             <div
               ref={fillRef}
