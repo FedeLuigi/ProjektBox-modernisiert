@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft,
   Bot,
   Check,
   Copy,
@@ -646,74 +645,17 @@ export function LobbyScreen({
           hasNestedModal ? 'pointer-events-none' : ''
         }`}
       >
-        {/* Einheitliche Cinema-Kopfzeile */}
-        <header className="tablet-header relative flex w-full shrink-0 items-center justify-between gap-2 border-b border-white/10 pb-2 landscape:pb-1">
-          <div className="flex items-center gap-2 shrink-0">
-            {!isTvControlledGuest && (
-              <button
-                type="button"
-                onClick={handleBack}
-                className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-3.5 text-xs font-semibold tracking-wider text-white uppercase transition-all hover:bg-white/[0.16] cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-              >
-                <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>ZURÜCK</span>
-              </button>
-            )}
-
-            {currentLobby && (
-              <button
-                type="button"
-                onClick={() => void (canManageLobby ? handleCloseLobby() : handleLeaveLobby())}
-                title={canManageLobby ? 'Lobby für alle schließen' : 'Lobby endgültig verlassen'}
-                className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-[#E50914]/45 bg-[#E50914]/15 px-3.5 text-xs font-semibold tracking-wider text-rose-200 uppercase transition-all hover:bg-[#E50914]/28 hover:text-white cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-              >
-                <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>{canManageLobby ? 'SCHLIESSEN' : 'VERLASSEN'}</span>
-              </button>
-            )}
-          </div>
-
-          <div className="lobby-landscape-header-title hidden min-w-0">
-            <div className="flex min-w-0 items-center justify-center gap-2.5">
-              <div className="min-w-0 border-b-2 border-[#E50914] px-1 pb-0.5 select-none">
-                <span className="font-arcade block truncate text-sm sm:text-base tracking-wider text-white uppercase">
-                  {activeGame.title}
-                </span>
-              </div>
-
-              {canManageLobby && (
-                <button
-                  type="button"
-                  onClick={() => setIsGameSwitcherOpen(true)}
-                  className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-3 text-xs font-semibold tracking-wider text-white uppercase transition-colors hover:bg-white/[0.16] cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                >
-                  <Gamepad2 className="h-4 w-4 shrink-0 text-white/80" aria-hidden="true" />
-                  <span>SPIEL WECHSELN</span>
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="flex min-w-0 items-center justify-end gap-2">
-            {statusMsg && !errorMsg && (
-              <div
-                aria-live="polite"
-                className="hidden sm:flex items-center gap-1.5 rounded-full border border-[#34D399]/45 bg-[#10B981]/15 px-3 py-1 text-[11px] font-bold tracking-wider text-[#A7F3D0] uppercase animate-fade-in min-w-0 max-w-[220px]"
-              >
-                <Check className="h-3.5 w-3.5 shrink-0 text-[#34D399]" aria-hidden="true" />
-                <span className="truncate">{statusMsg}</span>
-              </div>
-            )}
-
+        {/* Kein Lobby-Header: nur dezente Status-Meldung falls nötig */}
+        <div className="pointer-events-none fixed top-2 right-3 z-30">
+          <div className="pointer-events-auto">
             <HeaderStatusOverlay
               lobby={currentLobby}
               currentUserId={currentUser.id}
               message={errorMsg}
-              showWhenConnected
               onExitExpired={() => void handleLeaveLobby()}
             />
           </div>
-        </header>
+        </div>
 
         {statusMsg && !errorMsg && (
           <div
@@ -762,8 +704,21 @@ export function LobbyScreen({
                 <div className="lobby-landscape-right flex flex-col gap-4">{playersBlock}</div>
               </div>
 
-              {/* Fußzeile: + BOT, OPTIONEN, WEITER ZU DEN SPIELEN (TV-Host) & Primäraktion >= 48px */}
+              {/* Fußzeile: SCHLIESSEN/VERLASSEN, + BOT, OPTIONEN, ZU DEN SPIELEN & Primäraktion >= 48px */}
               <div className="lobby-landscape-footer flex w-full shrink-0 flex-wrap items-center justify-end gap-2 sm:gap-3 pt-1">
+                {currentLobby && (
+                  <OpenButton
+                    size="lg"
+                    variant="rose"
+                    onClick={() => void (canManageLobby ? handleCloseLobby() : handleLeaveLobby())}
+                    aria-label={canManageLobby ? 'Lobby für alle schließen' : 'Lobby verlassen'}
+                    title={canManageLobby ? 'Lobby für alle schließen' : 'Lobby verlassen'}
+                    className="min-h-[48px] h-12 shrink-0 px-3 sm:px-3.5"
+                  >
+                    <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  </OpenButton>
+                )}
+
                 {canManageLobby && (
                   <OpenButton
                     size="lg"

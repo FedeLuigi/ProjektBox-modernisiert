@@ -1,15 +1,11 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
-  ArrowLeft,
   Bot,
   Gamepad2,
   Globe,
   Loader2,
   Lock,
-  LogOut,
   RefreshCw,
-  SlidersHorizontal,
-  Tv,
 } from 'lucide-react';
 import type { Lobby } from '@projektbox/shared/types';
 import {
@@ -295,21 +291,6 @@ export function TvLobbyScreen({
     onClose();
   };
 
-  const handleCloseLobby = async () => {
-    if (!currentLobby) {
-      onClose();
-      return;
-    }
-    try {
-      await socketService.closeLobby();
-    } catch {
-      await socketService.leaveLobby();
-    }
-    setCurrentLobby(null);
-    onLobbyChange?.(null);
-    onClose();
-  };
-
   const handleAddBot = async () => {
     if (!currentLobby || isUpdatingBot) return;
     setIsUpdatingBot(true);
@@ -466,7 +447,7 @@ export function TvLobbyScreen({
           hasInnerModal ? 'pointer-events-none' : ''
         }`}
       >
-        {/* Einheitliche Cinema-Kopfzeile (im Pairing-Modus minimal, sonst volle Stage-Bar) */}
+        {/* Minimaler Pairing-Einstieg (nur im QR-Pairing-Modus), in der Lobby selbst kein Header */}
         {isPairingOnly ? (
           <header className="relative flex w-full shrink-0 items-center justify-between gap-3 py-1">
             <span className="font-arcade text-lg lg:text-2xl tracking-wider text-white uppercase select-none">
@@ -482,61 +463,16 @@ export function TvLobbyScreen({
             </button>
           </header>
         ) : (
-          <header className="relative flex w-full shrink-0 items-center justify-between gap-3 border-b border-white/10 pb-3.5">
-            <div className="flex shrink-0 items-center justify-start gap-2.5">
-              <button
-                type="button"
-                onClick={handleBack}
-                className="inline-flex min-h-[44px] h-11 shrink-0 items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-3.5 lg:px-4 text-xs sm:text-sm font-semibold tracking-wider text-white uppercase transition-colors hover:bg-white/[0.16] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-              >
-                <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span>ZURÜCK</span>
-              </button>
-
-              {currentLobby && (
-                <button
-                  type="button"
-                  onClick={() => void handleCloseLobby()}
-                  className="inline-flex min-h-[44px] h-11 shrink-0 items-center gap-2 rounded-full border border-[#E50914]/45 bg-[#E50914]/15 px-3.5 lg:px-4 text-xs sm:text-sm font-semibold tracking-wider text-rose-200 uppercase transition-colors hover:bg-[#E50914]/28 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                >
-                  <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="hidden sm:inline lg:hidden">SCHLIESSEN</span>
-                  <span className="hidden lg:inline">LOBBY SCHLIESSEN</span>
-                </button>
-              )}
-            </div>
-
-            <div className="flex min-w-0 flex-col items-center justify-center gap-1 px-2 text-center">
-              <h1
-                id={headingId}
-                className="font-arcade inline-flex max-w-full items-center gap-2 truncate text-lg lg:text-2xl tracking-wider text-white uppercase"
-              >
-                <Tv className="h-5 w-5 shrink-0 text-[#E50914]" aria-hidden="true" />
-                <span className="truncate">{activeGame.title}</span>
-              </h1>
-              <span aria-hidden="true" className="h-[2px] w-12 rounded-full bg-[#E50914]" />
-            </div>
-
-            <div className="flex shrink-0 items-center justify-end gap-2.5">
+          <div className="pointer-events-none fixed top-3 right-4 z-30">
+            <div className="pointer-events-auto">
               <HeaderStatusOverlay
                 lobby={currentLobby}
                 currentUserId={currentUser.id}
                 message={errorMsg}
-                showWhenConnected
                 onExitExpired={() => void handleLeaveLobby()}
               />
-              {currentLobby && (
-                <button
-                  type="button"
-                  onClick={() => setIsOptionsOpen(true)}
-                  className="inline-flex min-h-[44px] h-11 shrink-0 items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-4 text-xs sm:text-sm font-semibold tracking-wider text-white uppercase transition-colors hover:bg-white/[0.16] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                >
-                  <SlidersHorizontal className="h-4 w-4 shrink-0 text-white/80" aria-hidden="true" />
-                  <span>OPTIONEN</span>
-                </button>
-              )}
             </div>
-          </header>
+          </div>
         )}
 
         {/* Hauptbühne */}
