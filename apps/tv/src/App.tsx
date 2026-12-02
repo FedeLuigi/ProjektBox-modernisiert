@@ -28,6 +28,7 @@ export function App() {
 
   const [showSplash, setShowSplash] = useState(true);
   const [isMenuPrepared, setIsMenuPrepared] = useState(false);
+  const [isTvBootReady, setIsTvBootReady] = useState(false);
 
   const [showSimulationModal, setShowSimulationModal] = useState(false);
   const [isStartingSimulation, setIsStartingSimulation] = useState(false);
@@ -124,20 +125,32 @@ export function App() {
   useEffect(() => {
     if (hasRestoredRef.current) return;
     hasRestoredRef.current = true;
-    void socketService.restoreSession().then((lobby) => {
-      if (lobby) {
-        const matched = GAMES.find((g) => g.id === lobby.gameId) || GAMES[0];
-        setActiveLobby(lobby);
-        setRestoredLobby(lobby);
-        setTvGame(matched);
-      } else {
-        // TV startet direkt im Pairing-Modus (QR + 4-Code), Handy übernimmt als Fernbedienung
+    void socketService
+      .restoreSession()
+      .then((lobby) => {
+        if (lobby) {
+          const matched = GAMES.find((g) => g.id === lobby.gameId) || GAMES[0];
+          setActiveLobby(lobby);
+          setRestoredLobby(lobby);
+          setTvGame(matched);
+        } else {
+          // TV startet direkt im Pairing-Modus (QR + 4-Code), Handy übernimmt als Fernbedienung
+          setTvGame(GAMES[0]);
+        }
+      })
+      .catch(() => {
         setTvGame(GAMES[0]);
-      }
-      setIsMenuPrepared(true);
-      setShowSplash(false);
-    });
+        setIsTvBootReady(true);
+      });
   }, []);
+
+  useEffect(() => {
+    if (isTvBootReady) return;
+    const fallbackTimer = window.setTimeout(() => {
+      setIsTvBootReady(true);
+    }, 6000);
+    return () => window.clearTimeout(fallbackTimer);
+  }, [isTvBootReady]);
 
   useEffect(() => {
     if (!activeLobby || tvGame) return;
@@ -339,6 +352,7 @@ export function App() {
     >
       {showSplash && (
         <SplashScreen
+          holdUntilReady={!isTvBootReady}
           onPrepareExit={handleSplashPrepareExit}
           onFinish={handleSplashFinish}
         />
@@ -346,7 +360,7 @@ export function App() {
 
       <IslandBackground />
 
-      {isMenuPrepared && (
+      {isMenuPrepared && isTvBootReady && (
         <div
           inert={hasActiveOverlay}
           aria-hidden={hasActiveOverlay}
@@ -397,6 +411,7 @@ export function App() {
           game={tvGame}
           initialLobby={restoredLobby}
           onLobbyChange={setActiveLobby}
+          onReady={() => setIsTvBootReady(true)}
           onMinimize={(lobby) => {
             if (lobby) {
               setActiveLobby(lobby);

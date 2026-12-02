@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 interface SplashScreenProps {
   onFinish?: () => void;
   onPrepareExit?: () => void;
+  holdUntilReady?: boolean;
 }
 
 const BOOT_DURATION_MS = 820;
@@ -13,8 +14,13 @@ const PREPARE_EXIT_BEFORE_MS = 160;
 const PREPARE_EXIT_REDUCED_BEFORE_MS = 60;
 const FONTS_WAIT_MAX_MS = 100;
 
-export function SplashScreen({ onFinish, onPrepareExit }: SplashScreenProps) {
+export function SplashScreen({
+  onFinish,
+  onPrepareExit,
+  holdUntilReady = false,
+}: SplashScreenProps) {
   const [isStageReady, setIsStageReady] = useState(false);
+  const [isMinBootDone, setIsMinBootDone] = useState(false);
   const [isFadingOut, setIsFadingOut] = useState(false);
   const [isDone, setIsDone] = useState(false);
   const [prefersReducedMotion] = useState(() => {
@@ -145,8 +151,9 @@ export function SplashScreen({ onFinish, onPrepareExit }: SplashScreenProps) {
         if (finishedRef.current) return;
         const ratio = Math.min(1, (now - startTime) / totalDuration);
         const eased = 1 - Math.pow(1 - ratio, 2.6);
+        const capped = holdUntilReady ? Math.min(0.92, eased) : eased;
         if (fillRef.current) {
-          fillRef.current.style.transform = `scaleX(${eased})`;
+          fillRef.current.style.transform = `scaleX(${capped})`;
         }
         if (ratio < 1) {
           progressRaf = requestAnimationFrame(tick);
@@ -155,15 +162,25 @@ export function SplashScreen({ onFinish, onPrepareExit }: SplashScreenProps) {
       progressRaf = requestAnimationFrame(tick);
     }
 
-    const prepareTimer = setTimeout(triggerPrepareExit, prepareAt);
-    const bootTimer = setTimeout(triggerFadeOut, totalDuration);
+    const prepareTimer = setTimeout(() => {
+      if (!holdUntilReady) triggerPrepareExit();
+    }, prepareAt);
+    const bootTimer = setTimeout(() => {
+      setIsMinBootDone(true);
+    }, totalDuration);
 
     return () => {
       if (progressRaf) cancelAnimationFrame(progressRaf);
       clearTimeout(prepareTimer);
       clearTimeout(bootTimer);
     };
-  }, [isStageReady, prefersReducedMotion, triggerFadeOut, triggerPrepareExit]);
+  }, [holdUntilReady, isStageReady, prefersReducedMotion, triggerPrepareExit]);
+
+  useEffect(() => {
+    if (isMinBootDone && !holdUntilReady && !finishedRef.current) {
+      triggerFadeOut();
+    }
+  }, [holdUntilReady, isMinBootDone, triggerFadeOut]);
 
   // Cleanup für den Ausblend-Timer bei Unmount
   useEffect(() => {
@@ -196,7 +213,7 @@ export function SplashScreen({ onFinish, onPrepareExit }: SplashScreenProps) {
       role="status"
       aria-label="ProjektBox Konsole startet"
       onClick={triggerFadeOut}
-      className={`fixed inset-0 z-50 flex cursor-pointer flex-col items-center justify-center overflow-hidden bg-[#090A0F] text-white select-none pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[max(24px,env(safe-area-inset-left,0px))] pr-[max(24px,env(safe-area-inset-right,0px))] ${
+      className={`fixed inset-0 z-[60] flex cursor-pointer flex-col items-center justify-center overflow-hidden bg-[#090A0F] text-white select-none pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] pl-[max(24px,env(safe-area-inset-left,0px))] pr-[max(24px,env(safe-area-inset-right,0px))] ${
         prefersReducedMotion
           ? 'transition-opacity duration-100 ease-out'
           : 'transition-[opacity,transform] duration-200 ease-out'

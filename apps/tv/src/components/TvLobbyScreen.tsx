@@ -29,6 +29,7 @@ interface TvLobbyScreenProps {
   initialLobby?: Lobby | null;
   onLobbyChange?: (lobby: Lobby | null) => void;
   onMinimize?: (lobby: Lobby | null) => void;
+  onReady?: () => void;
   onClose: () => void;
 }
 
@@ -37,6 +38,7 @@ export function TvLobbyScreen({
   initialLobby,
   onLobbyChange,
   onMinimize,
+  onReady,
   onClose,
 }: TvLobbyScreenProps) {
   const [currentLobby, setCurrentLobby] = useState<Lobby | null>(initialLobby || null);
@@ -61,9 +63,16 @@ export function TvLobbyScreen({
   const lobbyRootRef = useRef<HTMLDivElement | null>(null);
   const qrCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const hasAutoCreatedRef = useRef(false);
+  const hasNotifiedReadyRef = useRef(false);
   const wasInnerModalOpenRef = useRef(false);
   const lastFocusedBeforeModalRef = useRef<HTMLElement | null>(null);
   const currentUser = useUserProfile();
+
+  const notifyReady = useCallback(() => {
+    if (hasNotifiedReadyRef.current) return;
+    hasNotifiedReadyRef.current = true;
+    onReady?.();
+  }, [onReady]);
 
   const createTvLobby = useCallback(async () => {
     setIsCreating(true);
@@ -80,10 +89,11 @@ export function TvLobbyScreen({
       setErrorMsg(
         err instanceof Error ? err.message : 'TV-Lobby konnte nicht erstellt werden.'
       );
+      notifyReady();
     } finally {
       setIsCreating(false);
     }
-  }, [game.id, game.title]);
+  }, [game.id, game.title, notifyReady]);
 
   useEffect(() => {
     if (initialLobby) {
@@ -91,9 +101,10 @@ export function TvLobbyScreen({
       setIsCreating(false);
       if (initialLobby.status === 'in_progress' || initialLobby.status === 'paused') {
         setIsInGame(true);
+        notifyReady();
       }
     }
-  }, [initialLobby]);
+  }, [initialLobby, notifyReady]);
 
   useEffect(() => {
     if (initialLobby || hasAutoCreatedRef.current) return;
@@ -188,17 +199,27 @@ export function TvLobbyScreen({
     (node: HTMLCanvasElement | null) => {
       qrCanvasRef.current = node;
       if (node && joinUrl) {
-        renderQrCodeToCanvas(node, joinUrl, 720).catch(console.error);
+        renderQrCodeToCanvas(node, joinUrl, 720)
+          .then(() => notifyReady())
+          .catch((err) => {
+            console.error(err);
+            notifyReady();
+          });
       }
     },
-    [joinUrl]
+    [joinUrl, notifyReady]
   );
 
   useEffect(() => {
     if (qrCanvasRef.current && joinUrl) {
-      renderQrCodeToCanvas(qrCanvasRef.current, joinUrl, 720).catch(console.error);
+      renderQrCodeToCanvas(qrCanvasRef.current, joinUrl, 720)
+        .then(() => notifyReady())
+        .catch((err) => {
+          console.error(err);
+          notifyReady();
+        });
     }
-  }, [joinUrl, currentLobby?.code]);
+  }, [joinUrl, currentLobby?.code, notifyReady]);
 
   const hasInnerModal = isOptionsOpen || isGameSwitcherOpen;
 
