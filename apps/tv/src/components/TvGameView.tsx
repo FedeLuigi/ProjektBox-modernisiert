@@ -4,7 +4,6 @@ import type { Lobby } from '@projektbox/shared/types';
 import {
   Avatar,
   BackgroundCometCanvas,
-  HeaderStatusOverlay,
   MatchPodium,
   OpenButton,
   clientGameRegistry,
@@ -469,11 +468,6 @@ export function TvGameView({
                 {gameTitle || lobby.name}
               </h1>
               <span aria-hidden="true" className="h-[3px] w-12 rounded-full bg-[#E50914]" />
-              <HeaderStatusOverlay
-                lobby={lobby}
-                showWhenConnected
-                onExitExpired={onLeave}
-              />
             </div>
 
             <div className="flex w-full flex-col gap-3.5">
@@ -529,11 +523,6 @@ export function TvGameView({
                 SPIELMENÜ
               </h1>
               <span aria-hidden="true" className="h-[3px] w-12 rounded-full bg-[#E50914]" />
-              <HeaderStatusOverlay
-                lobby={lobby}
-                showWhenConnected
-                onExitExpired={onLeave}
-              />
             </div>
 
             <div className="flex w-full flex-col gap-3.5">

@@ -535,6 +535,7 @@ export function App() {
                 activeSection={activeSection}
                 searchQuery={searchQuery}
                 filterCounts={filterCounts}
+                hasActiveLobby={Boolean(activeLobby)}
                 onSelectGameId={(gameId) => {
                   if (activeLobby?.isTvMode && activeLobby.hostId === userProfile.id) {
                     socketService.sendTvBrowseSync(gameId, 'home');

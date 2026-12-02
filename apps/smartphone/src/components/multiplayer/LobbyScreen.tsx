@@ -4,9 +4,7 @@ import {
   Check,
   Copy,
   Gamepad2,
-  Globe,
   Loader2,
-  Lock,
   LogOut,
   RefreshCw,
   Share2,
@@ -16,8 +14,6 @@ import type { Lobby } from '@projektbox/shared/types';
 import {
   AvatarCustomizerModal,
   GAMES,
-  HeaderStatusOverlay,
-  LobbyGameSwitcherModal,
   LobbyOptionsModal,
   LobbyPlayersGrid,
   OpenButton,
@@ -53,20 +49,17 @@ export function LobbyScreen({
   );
   const [isCreating, setIsCreating] = useState(!initialLobby);
   const [isStarting, setIsStarting] = useState(false);
-  const [isTogglingVisibility, setIsTogglingVisibility] = useState(false);
   const [isTransferringHost, setIsTransferringHost] = useState(false);
   const [isUpdatingBot, setIsUpdatingBot] = useState(false);
   const [isConnectionBlocked, setIsConnectionBlocked] = useState(() =>
     socketService.isActionBlocked()
   );
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
-  const [isGameSwitcherOpen, setIsGameSwitcherOpen] = useState(false);
 
   const qrCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const hasAutoCreatedRef = useRef(false);
@@ -126,7 +119,7 @@ export function LobbyScreen({
       setIsInGame(true);
     });
 
-    const unsubUpdated = socketService.onLobbyUpdated(({ lobby: updatedLobby, message }) => {
+    const unsubUpdated = socketService.onLobbyUpdated(({ lobby: updatedLobby }) => {
       setCurrentLobby((prev) => (prev ? { ...prev, ...updatedLobby } : updatedLobby));
       if (updatedLobby.status === 'in_progress' || updatedLobby.status === 'paused') {
         setIsInGame(true);
@@ -134,7 +127,6 @@ export function LobbyScreen({
         setIsInGame(false);
         setIsStarting(false);
       }
-      if (message) setStatusMsg(message);
     });
 
     const unsubSync = socketService.onStateSync(({ lobby: syncedLobby }) => {
@@ -147,23 +139,10 @@ export function LobbyScreen({
       }
     });
 
-    const unsubDiscon = socketService.onPlayerDisconnected(({ playerName }) => {
-      setErrorMsg(`${playerName} hat die Verbindung verloren (60s Wiederverbindungsfrist).`);
-    });
-
-    const unsubOffline = socketService.onPlayerOffline(({ playerName }) => {
-      setErrorMsg(`${playerName} ist ausgeschieden (Reconnect-Frist abgelaufen).`);
-    });
-
-    const unsubHost = socketService.onHostChanged(({ newHostName, lobby: updatedLobby }) => {
+    const unsubHost = socketService.onHostChanged(({ lobby: updatedLobby }) => {
       if (updatedLobby) {
         setCurrentLobby((prev) => (prev ? { ...prev, ...updatedLobby } : updatedLobby));
       }
-      setStatusMsg(`${newHostName} wurde als neuer Host bestimmt.`);
-    });
-
-    const unsubExpired = socketService.onLobbyExpired(() => {
-      setErrorMsg('Diese Lobby ist abgelaufen.');
     });
 
     const unsubClosed = socketService.onLobbyClosed(() => {
@@ -177,10 +156,7 @@ export function LobbyScreen({
       unsubStarted();
       unsubUpdated();
       unsubSync();
-      unsubDiscon();
-      unsubOffline();
       unsubHost();
-      unsubExpired();
       unsubClosed();
     };
   }, [gameId]);
@@ -190,12 +166,6 @@ export function LobbyScreen({
     const timer = setTimeout(() => setErrorMsg(null), 4000);
     return () => clearTimeout(timer);
   }, [errorMsg]);
-
-  useEffect(() => {
-    if (!statusMsg) return;
-    const timer = setTimeout(() => setStatusMsg(null), 3200);
-    return () => clearTimeout(timer);
-  }, [statusMsg]);
 
   useEffect(() => {
     if (!isAvatarModalOpen) return;
@@ -289,22 +259,6 @@ export function LobbyScreen({
     }
   };
 
-  const handleToggleVisibility = async () => {
-    if (!currentLobby || isTogglingVisibility || isConnectionBlocked) return;
-    setIsTogglingVisibility(true);
-    setErrorMsg(null);
-    try {
-      const nextIsPrivate = !currentLobby.isPrivate;
-      const updated = await socketService.setLobbyVisibility(nextIsPrivate);
-      setCurrentLobby(updated);
-      setStatusMsg(nextIsPrivate ? 'Raum ist jetzt privat.' : 'Raum ist jetzt öffentlich.');
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Sichtbarkeit konnte nicht geändert werden.');
-    } finally {
-      setIsTogglingVisibility(false);
-    }
-  };
-
   const handleTransferHost = async (targetPlayerId: string) => {
     if (!currentLobby || isTransferringHost || isConnectionBlocked) return;
     setIsTransferringHost(true);
@@ -312,32 +266,10 @@ export function LobbyScreen({
     try {
       const updated = await socketService.transferHost(targetPlayerId);
       setCurrentLobby(updated);
-      const nextHost = updated.players.find((p) => p.id === updated.hostId);
-      setStatusMsg(
-        nextHost ? `${nextHost.name} ist jetzt Host.` : 'Host-Rolle wurde übertragen.'
-      );
     } catch (err: any) {
       setErrorMsg(err?.message || 'Host-Rolle konnte nicht übertragen werden.');
     } finally {
       setIsTransferringHost(false);
-    }
-  };
-
-  const handleSwitchGame = async (nextGameId: string) => {
-    if (!currentLobby) return;
-    if (nextGameId === currentLobby.gameId) {
-      setIsGameSwitcherOpen(false);
-      return;
-    }
-    setErrorMsg(null);
-    try {
-      const updated = await socketService.switchLobbyGame(nextGameId);
-      setCurrentLobby(updated);
-      setIsGameSwitcherOpen(false);
-      const nextTitle = GAMES.find((g) => g.id === nextGameId)?.title || nextGameId;
-      setStatusMsg(`Spiel gewechselt: ${nextTitle}`);
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Spiel konnte nicht gewechselt werden.');
     }
   };
 
@@ -454,7 +386,7 @@ export function LobbyScreen({
       currentLobby.status === 'waiting'
   );
 
-  const hasNestedModal = isAvatarModalOpen || isOptionsOpen || isGameSwitcherOpen;
+  const hasNestedModal = isAvatarModalOpen || isOptionsOpen;
 
   const actionButton = canStartGame ? (
     <OpenButton
@@ -501,17 +433,6 @@ export function LobbyScreen({
         </h1>
         <span aria-hidden="true" className="h-[2px] w-12 rounded-full bg-[#E50914]" />
       </div>
-
-      {canManageLobby && (
-        <button
-          type="button"
-          onClick={() => setIsGameSwitcherOpen(true)}
-          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-3.5 text-xs font-semibold tracking-wider text-white uppercase transition-colors hover:bg-white/[0.16] cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-        >
-          <Gamepad2 className="h-4 w-4 shrink-0 text-white/80" aria-hidden="true" />
-          <span>SPIEL WECHSELN</span>
-        </button>
-      )}
     </div>
   );
 
@@ -562,41 +483,6 @@ export function LobbyScreen({
             )}
           </OpenButton>
         )}
-
-        {canManageLobby ? (
-          <button
-            type="button"
-            disabled={isTogglingVisibility || isConnectionBlocked}
-            aria-pressed={!currentLobby.isPrivate}
-            onClick={() => void handleToggleVisibility()}
-            title={
-              currentLobby.isPrivate
-                ? 'Raum für alle öffentlich machen'
-                : 'Raum wieder auf privat stellen'
-            }
-            className={`font-arcade inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3 text-xs tracking-wider uppercase transition-colors disabled:opacity-50 cursor-pointer active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FBBF24] ${
-              currentLobby.isPrivate
-                ? 'border-white/20 bg-white/[0.05] text-[#CBD5E1] hover:bg-white/10 hover:text-white'
-                : 'border-[#34D399]/55 bg-[#10B981]/14 text-[#6EE7B7] hover:bg-[#10B981]/24'
-            }`}
-          >
-            {currentLobby.isPrivate ? (
-              <Lock className="h-3.5 w-3.5 shrink-0 text-[#FBBF24]" aria-hidden="true" />
-            ) : (
-              <Globe className="h-3.5 w-3.5 shrink-0 text-[#34D399]" aria-hidden="true" />
-            )}
-            <span>{currentLobby.isPrivate ? 'PRIVAT' : 'ÖFFENTLICH'}</span>
-          </button>
-        ) : (
-          <span className="font-arcade inline-flex min-h-[44px] items-center gap-1.5 px-2 text-xs tracking-wider text-[#94A3B8] uppercase">
-            {currentLobby.isPrivate ? (
-              <Lock className="h-3.5 w-3.5 shrink-0 text-[#94A3B8]" aria-hidden="true" />
-            ) : (
-              <Globe className="h-3.5 w-3.5 shrink-0 text-[#34D399]" aria-hidden="true" />
-            )}
-            <span>{currentLobby.isPrivate ? 'PRIVATER RAUM' : 'ÖFFENTLICHER RAUM'}</span>
-          </span>
-        )}
       </div>
     </div>
   ) : null;
@@ -643,27 +529,6 @@ export function LobbyScreen({
           hasNestedModal ? 'pointer-events-none' : ''
         }`}
       >
-        {/* Kein Lobby-Header: nur dezente Status-Meldung falls nötig */}
-        <div className="pointer-events-none fixed top-2 right-3 z-30">
-          <div className="pointer-events-auto">
-            <HeaderStatusOverlay
-              lobby={currentLobby}
-              currentUserId={currentUser.id}
-              message={errorMsg}
-              onExitExpired={() => void handleLeaveLobby()}
-            />
-          </div>
-        </div>
-
-        {statusMsg && !errorMsg && (
-          <div
-            aria-live="polite"
-            className="sm:hidden shrink-0 border-b border-[#34D399]/30 bg-[#10B981]/10 px-3 py-1.5 text-center font-arcade text-[11px] tracking-wider text-[#A7F3D0] uppercase"
-          >
-            {statusMsg}
-          </div>
-        )}
-
         <main className="tablet-screen-main lobby-landscape-main flex flex-1 min-h-0 w-full flex-col overflow-y-auto overflow-x-hidden py-3 sm:py-4">
           {!currentLobby ? (
             <div className="my-auto flex flex-col items-center justify-center gap-4 text-center">
@@ -796,16 +661,6 @@ export function LobbyScreen({
           isHost={canEditSettings}
           onUpdate={handleUpdateSettings}
           onClose={() => setIsOptionsOpen(false)}
-        />
-      )}
-
-      {currentLobby && canManageLobby && (
-        <LobbyGameSwitcherModal
-          isOpen={isGameSwitcherOpen}
-          currentGameId={currentLobby.gameId}
-          activeGuestCount={activePlayers.length}
-          onSelectGame={handleSwitchGame}
-          onClose={() => setIsGameSwitcherOpen(false)}
         />
       )}
     </div>

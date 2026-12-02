@@ -2,15 +2,12 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   Bot,
   Gamepad2,
-  Globe,
   Loader2,
-  Lock,
   RefreshCw,
 } from 'lucide-react';
 import type { Lobby } from '@projektbox/shared/types';
 import {
   GAMES,
-  HeaderStatusOverlay,
   LobbyGameSwitcherModal,
   LobbyOptionsModal,
   LobbyPlayersGrid,
@@ -19,7 +16,6 @@ import {
   renderQrCodeToCanvas,
   socketService,
   subscribeServerInfoReady,
-  useUserProfile,
   type Game,
 } from '@projektbox/ui';
 import { TvGameView } from './TvGameView';
@@ -47,7 +43,6 @@ export function TvLobbyScreen({
   );
   const [isCreating, setIsCreating] = useState(!initialLobby);
   const [isStarting, setIsStarting] = useState(false);
-  const [isUpdatingVisibility, setIsUpdatingVisibility] = useState(false);
   const [isSwitchingGame, setIsSwitchingGame] = useState(false);
   const [isUpdatingBot, setIsUpdatingBot] = useState(false);
   const [isConnectionBlocked, setIsConnectionBlocked] = useState(() =>
@@ -66,7 +61,6 @@ export function TvLobbyScreen({
   const hasNotifiedReadyRef = useRef(false);
   const wasInnerModalOpenRef = useRef(false);
   const lastFocusedBeforeModalRef = useRef<HTMLElement | null>(null);
-  const currentUser = useUserProfile();
 
   const notifyReady = useCallback(() => {
     if (hasNotifiedReadyRef.current) return;
@@ -357,22 +351,6 @@ export function TvLobbyScreen({
     }
   };
 
-  const handleToggleVisibility = async () => {
-    if (!currentLobby || isUpdatingVisibility || currentLobby.isSimulated) return;
-    setIsUpdatingVisibility(true);
-    setErrorMsg(null);
-    try {
-      const updated = await socketService.setLobbyVisibility(!currentLobby.isPrivate);
-      setCurrentLobby(updated);
-    } catch (err: unknown) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'Sichtbarkeit konnte nicht geändert werden.'
-      );
-    } finally {
-      setIsUpdatingVisibility(false);
-    }
-  };
-
   const handleSwitchGame = async (gameId: string) => {
     if (!currentLobby || isSwitchingGame) return;
     if (gameId === currentLobby.gameId) {
@@ -469,7 +447,7 @@ export function TvLobbyScreen({
         }`}
       >
         {/* Minimaler Pairing-Einstieg (nur im QR-Pairing-Modus), in der Lobby selbst kein Header */}
-        {isPairingOnly ? (
+        {isPairingOnly && (
           <header className="relative flex w-full shrink-0 items-center justify-between gap-3 py-1">
             <span className="font-arcade text-lg lg:text-2xl tracking-wider text-white uppercase select-none">
               PROJEKT <span className="text-[#E50914]">BOX</span>
@@ -483,17 +461,6 @@ export function TvLobbyScreen({
               <span>AM GERÄT SPIELEN</span>
             </button>
           </header>
-        ) : (
-          <div className="pointer-events-none fixed top-3 right-4 z-30">
-            <div className="pointer-events-auto">
-              <HeaderStatusOverlay
-                lobby={currentLobby}
-                currentUserId={currentUser.id}
-                message={errorMsg}
-                onExitExpired={() => void handleLeaveLobby()}
-              />
-            </div>
-          </div>
         )}
 
         {/* Hauptbühne */}
@@ -710,29 +677,6 @@ export function TvLobbyScreen({
                             <Bot className="h-4 w-4 shrink-0 text-sky-400" aria-hidden="true" />
                           )}
                           <span>+ BOT</span>
-                        </OpenButton>
-
-                        <OpenButton
-                          size="lg"
-                          variant={currentLobby.isPrivate ? 'secondary' : 'outline-amber'}
-                          aria-pressed={!currentLobby.isPrivate}
-                          aria-label={
-                            currentLobby.isPrivate
-                              ? 'Raum-Sichtbarkeit: Privat. Aktivieren für Öffentlich'
-                              : 'Raum-Sichtbarkeit: Öffentlich. Aktivieren für Privat'
-                          }
-                          disabled={isConnectionBlocked || isUpdatingVisibility}
-                          onClick={() => void handleToggleVisibility()}
-                          className="h-12 text-xs lg:text-sm"
-                        >
-                          {isUpdatingVisibility ? (
-                            <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
-                          ) : currentLobby.isPrivate ? (
-                            <Lock className="h-4 w-4 shrink-0 text-[#94A3B8]" aria-hidden="true" />
-                          ) : (
-                            <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />
-                          )}
-                          <span>{currentLobby.isPrivate ? 'PRIVAT' : 'OFFEN'}</span>
                         </OpenButton>
                       </div>
                     )}

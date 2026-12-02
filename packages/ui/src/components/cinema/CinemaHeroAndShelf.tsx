@@ -12,6 +12,7 @@ export interface CinemaHeroAndShelfProps {
   activeSection: NavSection;
   searchQuery: string;
   filterCounts: Partial<Record<NavSection, number>>;
+  hasActiveLobby?: boolean;
   selectedGameId?: string;
   onSelectGameId?: (gameId: string) => void;
   onPlayGame: (game: Game) => void;
@@ -44,6 +45,7 @@ export function CinemaHeroAndShelf({
   activeSection,
   searchQuery,
   filterCounts,
+  hasActiveLobby = false,
   selectedGameId,
   onSelectGameId,
   onPlayGame,
@@ -82,16 +84,10 @@ export function CinemaHeroAndShelf({
   const totalCountHint = allGamesCount ?? filterCounts.all;
 
   const navigationBar = (
-    <div
-      className={`flex w-full shrink-0 flex-nowrap items-center justify-between gap-2 sm:gap-4 ${
-        mode === 'smartphone'
-          ? 'mt-auto border-t border-white/10 bg-[#090A0F]/92 pt-1.5 backdrop-blur-xl'
-          : ''
-      }`}
-    >
+    <div className="flex w-full shrink-0 flex-nowrap items-center justify-between gap-2 sm:gap-4">
       <nav
         aria-label="Spielefilter"
-        className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-0.5 sm:gap-2.5 lg:gap-4 overflow-x-auto py-0.5"
+        className="no-scrollbar flex min-w-0 flex-1 flex-nowrap items-center gap-1 sm:gap-2.5 lg:gap-4 overflow-x-auto py-0.5"
       >
         {FILTER_TABS.map((tab) => {
           const active = activeSection === tab.id;
@@ -102,7 +98,7 @@ export function CinemaHeroAndShelf({
               type="button"
               aria-pressed={active}
               onClick={() => onSelectSection(tab.id)}
-              className={`relative inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full px-2 sm:px-3 text-[11px] sm:text-sm lg:text-base font-semibold tracking-wider uppercase whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white cursor-pointer ${
+              className={`relative inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-xs sm:text-sm lg:text-base font-semibold tracking-wider uppercase whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white cursor-pointer ${
                 active ? 'text-white' : 'text-white/55 hover:text-white/90'
               }`}
             >
@@ -183,12 +179,12 @@ export function CinemaHeroAndShelf({
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-[1600px] flex-1 min-h-0 flex-col gap-2.5 sm:gap-4 landscape:gap-2 px-1 sm:px-2 lg:px-4 pb-1 landscape:pb-1">
-      {/* 1. TV: Filter-Tabs & kompakte Suche oben */}
-      {mode === 'tv' && navigationBar}
+    <div className="mx-auto flex w-full max-w-[1600px] flex-1 min-h-0 flex-col gap-2.5 sm:gap-4 landscape:gap-2 px-1 sm:px-2 lg:px-4 pb-2 landscape:pb-1">
+      {/* 1. Filter-Tabs & kompakte Suche oben */}
+      {navigationBar}
 
-      {/* 2. Optionales Smartphone Quick-Connect Banner (im Landscape bereits im Header) */}
-      {mode === 'smartphone' && onOpenTvJoin && (
+      {/* 2. Optionales Smartphone Quick-Connect Banner (nur wenn in keiner Lobby & Portrait) */}
+      {mode === 'smartphone' && !hasActiveLobby && onOpenTvJoin && (
         <div className="flex landscape:hidden w-full shrink-0 items-center justify-between gap-3 rounded-2xl border border-white/12 bg-white/[0.05] px-3.5 py-2">
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E50914]/18 text-[#FF5A63]">
@@ -417,9 +413,6 @@ export function CinemaHeroAndShelf({
           </section>
         </div>
       )}
-
-      {/* Smartphone: Filter-Tabs & Suche daumenfreundlich am unteren Rand */}
-      {mode === 'smartphone' && navigationBar}
     </div>
   );
 }
