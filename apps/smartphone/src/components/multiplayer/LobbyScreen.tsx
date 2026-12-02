@@ -213,6 +213,16 @@ export function LobbyScreen({
 
   const joinUrl = currentLobby ? getLobbyJoinUrl(currentLobby.code) : '';
 
+  const setQrCanvasRef = useCallback(
+    (node: HTMLCanvasElement | null) => {
+      qrCanvasRef.current = node;
+      if (node && joinUrl) {
+        renderQrCodeToCanvas(node, joinUrl, 480).catch(console.error);
+      }
+    },
+    [joinUrl]
+  );
+
   useEffect(() => {
     if (qrCanvasRef.current && joinUrl) {
       renderQrCodeToCanvas(qrCanvasRef.current, joinUrl, 480).catch(console.error);
@@ -512,7 +522,7 @@ export function LobbyScreen({
     <div className="flex w-full flex-col items-center gap-3 landscape:gap-2 text-center">
       <div className="rounded-2xl border border-white/15 bg-white p-2.5 sm:p-3.5 landscape:p-2 shadow-[0_18px_40px_rgba(0,0,0,0.45)]">
         <canvas
-          ref={qrCanvasRef}
+          ref={setQrCanvasRef}
           aria-label={`QR-Code für Lobby ${currentLobby.code}`}
           className="block h-44 w-44 sm:h-56 sm:w-56 landscape:h-[clamp(124px,36dvh,184px)] landscape:w-[clamp(124px,36dvh,184px)]"
         />

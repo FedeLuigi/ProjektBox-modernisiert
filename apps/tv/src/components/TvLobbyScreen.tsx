@@ -188,6 +188,16 @@ export function TvLobbyScreen({
 
   const joinUrl = currentLobby ? getLobbyJoinUrl(currentLobby.code) : '';
 
+  const setQrCanvasRef = useCallback(
+    (node: HTMLCanvasElement | null) => {
+      qrCanvasRef.current = node;
+      if (node && joinUrl) {
+        renderQrCodeToCanvas(node, joinUrl, 720).catch(console.error);
+      }
+    },
+    [joinUrl]
+  );
+
   useEffect(() => {
     if (qrCanvasRef.current && joinUrl) {
       renderQrCodeToCanvas(qrCanvasRef.current, joinUrl, 720).catch(console.error);
@@ -571,7 +581,7 @@ export function TvLobbyScreen({
 
                 <div className="animate-tv-qr-assemble relative overflow-hidden rounded-2xl bg-white p-5 lg:p-6 shadow-[0_24px_70px_rgba(229,9,20,0.24)]">
                   <canvas
-                    ref={qrCanvasRef}
+                    ref={setQrCanvasRef}
                     data-join-url={joinUrl}
                     aria-label={`QR-Code zum Beitreten: ${joinUrl}`}
                     className="block h-[clamp(220px,42vh,360px)] w-[clamp(220px,42vh,360px)]"
@@ -601,7 +611,7 @@ export function TvLobbyScreen({
               <div className="flex flex-col items-center gap-5 text-center">
                 <div className="rounded-2xl bg-white p-4 lg:p-5 shadow-[0_20px_50px_rgba(2,6,23,0.55)]">
                   <canvas
-                    ref={qrCanvasRef}
+                    ref={setQrCanvasRef}
                     data-join-url={joinUrl}
                     aria-label={`QR-Code zum Beitreten: ${joinUrl}`}
                     className="block h-[clamp(190px,38vh,360px)] w-[clamp(190px,38vh,360px)]"

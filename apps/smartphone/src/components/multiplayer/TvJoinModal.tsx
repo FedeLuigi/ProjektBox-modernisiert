@@ -128,7 +128,7 @@ export function TvJoinModal({
 
         {/* Kombinierte QR-Scan + 4-Code-Eingabe */}
         <div className="no-scrollbar my-auto flex flex-1 min-h-0 w-full flex-col lg:flex-row landscape:flex-row items-center justify-center gap-5 sm:gap-8 overflow-y-auto py-1">
-          <div className="flex flex-col items-center gap-2 shrink-0">
+          <div className="flex w-full max-w-xs flex-col items-center gap-2 shrink-0">
             <InlineQrScanner onScanSuccess={handleQrScan} />
           </div>
 

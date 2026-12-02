@@ -93,13 +93,23 @@ export function InlineQrScanner({ onScanSuccess }: InlineQrScannerProps) {
         }
       }
 
-      const scanFrame = async () => {
+      let lastDecodeAt = 0;
+      let useCenterCrop = false;
+
+      const scanFrame = async (now: number) => {
         if (!active) return;
         const video = videoRef.current;
         if (!video || video.readyState !== video.HAVE_ENOUGH_DATA) {
           animFrameRef.current = requestAnimationFrame(scanFrame);
           return;
         }
+
+        // Max. ~11 Scans/s für flüssige 60fps-Vorschau ohne CPU-Last
+        if (now - lastDecodeAt < 90) {
+          animFrameRef.current = requestAnimationFrame(scanFrame);
+          return;
+        }
+        lastDecodeAt = now;
 
         let detectedCode: string | null = null;
 
@@ -124,11 +134,24 @@ export function InlineQrScanner({ onScanSuccess }: InlineQrScannerProps) {
           const width = video.videoWidth;
           const height = video.videoHeight;
           if (width > 0 && height > 0) {
-            canvas.width = Math.min(width, 640);
-            canvas.height = Math.min(height, 480);
             const ctx = canvas.getContext('2d', { willReadFrequently: true });
             if (ctx) {
-              ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+              if (useCenterCrop) {
+                // Scharfer Center-Crop auf den Sucher-Bereich für größere TV-Distanz
+                const cropSize = Math.round(Math.min(width, height) * 0.72);
+                const sx = Math.round((width - cropSize) / 2);
+                const sy = Math.round((height - cropSize) / 2);
+                const targetSize = Math.min(cropSize, 520);
+                canvas.width = targetSize;
+                canvas.height = targetSize;
+                ctx.drawImage(video, sx, sy, cropSize, cropSize, 0, 0, targetSize, targetSize);
+              } else {
+                canvas.width = Math.min(width, 640);
+                canvas.height = Math.min(height, 480);
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+              }
+              useCenterCrop = !useCenterCrop;
+
               const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
               const qrResult = jsQR(imgData.data, canvas.width, canvas.height, {
                 inversionAttempts: 'attemptBoth',
@@ -218,7 +241,15 @@ export function InlineQrScanner({ onScanSuccess }: InlineQrScannerProps) {
           const caps = videoTrack.getCapabilities() as MediaTrackCapabilities & {
             zoom?: { min: number; max: number; step?: number };
             torch?: boolean;
+            focusMode?: string[];
           };
+          if (Array.isArray(caps?.focusMode) && caps.focusMode.includes('continuous')) {
+            void videoTrack
+              .applyConstraints({
+                advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet],
+              })
+              .catch(() => {});
+          }
           if (caps?.torch) {
             setTorchSupported(true);
           }
@@ -348,7 +379,7 @@ export function InlineQrScanner({ onScanSuccess }: InlineQrScannerProps) {
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        className="qr-scanner-landscape relative w-full max-w-[min(250px,36dvh)] sm:max-w-[min(280px,38dvh)] aspect-square overflow-hidden rounded-2xl border border-white/15 bg-[#090A0F] shadow-[0_20px_50px_rgba(0,0,0,0.55)] flex items-center justify-center touch-none"
+        className="qr-scanner-landscape relative w-[min(250px,36dvh)] sm:w-[min(280px,38dvh)] aspect-square overflow-hidden rounded-2xl border border-white/15 bg-[#090A0F] shadow-[0_20px_50px_rgba(0,0,0,0.55)] flex items-center justify-center touch-none"
       >
         <video
           ref={videoRef}
