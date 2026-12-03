@@ -312,35 +312,32 @@ export function installGlobalAudioHandlers(): () => void {
 }
 
 /**
- * Phase 1 – Dezenter digitaler Power-On-Sound (Cyberpunk Ignite).
+ * Phase 1 – Dezenter tiefer Resonanz-Ton beim Entstehen der Box.
  */
 export function playBootPowerOn() {
   if (!isSoundEnabled()) return;
   const ctx = getAudioContext();
   if (!ctx || ctx.state !== 'running') return;
-  playTone(92, 0.38, 'triangle', 0.04, 0, 220);
-  playTone(440, 0.14, 'sine', 0.025, 0.06, 660);
+  playTone(68, 0.55, 'sine', 0.04, 0, 110);
 }
 
 /**
- * Phase 2/3 – Kurzer Bass-Impact + präziser digitaler Lock beim Logo-Reveal.
+ * Phase 2/3 – Ruhiger mechanischer Tiefbass-Impuls beim Öffnen der Box.
  */
 export function playBootLogoImpact() {
   if (!isSoundEnabled()) return;
   const ctx = getAudioContext();
   if (!ctx || ctx.state !== 'running') return;
-  playTone(118, 0.36, 'sine', 0.095, 0, 38);
-  playTone(58, 0.32, 'triangle', 0.065, 0, 32);
-  playTone(920, 0.055, 'sawtooth', 0.022, 0.01, 460);
+  playTone(96, 0.42, 'sine', 0.075, 0, 42);
+  playTone(192, 0.22, 'triangle', 0.025, 0.02, 128);
 }
 
 /**
- * Phase 4/5 – Subtiler futuristischer Energie-Impuls beim Übergang.
+ * Phase 4/5 – Sanfter, klarer Ausklang bei der Markeninszenierung.
  */
 export function playBootEnergyPulse() {
   if (!isSoundEnabled()) return;
   const ctx = getAudioContext();
   if (!ctx || ctx.state !== 'running') return;
-  playTone(146, 0.48, 'sine', 0.045, 0, 293);
-  playTone(220, 0.42, 'triangle', 0.028, 0.05, 440);
+  playTone(146.8, 0.52, 'sine', 0.038, 0, 220);
 }

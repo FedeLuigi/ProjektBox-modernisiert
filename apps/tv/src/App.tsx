@@ -148,7 +148,7 @@ export function App() {
     if (isTvBootReady) return;
     const fallbackTimer = window.setTimeout(() => {
       setIsTvBootReady(true);
-    }, 6000);
+    }, 7500);
     return () => window.clearTimeout(fallbackTimer);
   }, [isTvBootReady]);
 
