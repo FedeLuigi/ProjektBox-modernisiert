@@ -310,3 +310,37 @@ export function installGlobalAudioHandlers(): () => void {
     stopBackgroundMusic();
   };
 }
+
+/**
+ * Phase 1 – Dezenter digitaler Power-On-Sound (Cyberpunk Ignite).
+ */
+export function playBootPowerOn() {
+  if (!isSoundEnabled()) return;
+  const ctx = getAudioContext();
+  if (!ctx || ctx.state !== 'running') return;
+  playTone(92, 0.38, 'triangle', 0.04, 0, 220);
+  playTone(440, 0.14, 'sine', 0.025, 0.06, 660);
+}
+
+/**
+ * Phase 2/3 – Kurzer Bass-Impact + präziser digitaler Lock beim Logo-Reveal.
+ */
+export function playBootLogoImpact() {
+  if (!isSoundEnabled()) return;
+  const ctx = getAudioContext();
+  if (!ctx || ctx.state !== 'running') return;
+  playTone(118, 0.36, 'sine', 0.095, 0, 38);
+  playTone(58, 0.32, 'triangle', 0.065, 0, 32);
+  playTone(920, 0.055, 'sawtooth', 0.022, 0.01, 460);
+}
+
+/**
+ * Phase 4/5 – Subtiler futuristischer Energie-Impuls beim Übergang.
+ */
+export function playBootEnergyPulse() {
+  if (!isSoundEnabled()) return;
+  const ctx = getAudioContext();
+  if (!ctx || ctx.state !== 'running') return;
+  playTone(146, 0.48, 'sine', 0.045, 0, 293);
+  playTone(220, 0.42, 'triangle', 0.028, 0.05, 440);
+}
