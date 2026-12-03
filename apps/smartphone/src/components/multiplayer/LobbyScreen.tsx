@@ -3,7 +3,6 @@ import {
   Check,
   Copy,
   Gamepad2,
-  Loader2,
   LogOut,
   RefreshCw,
   Share2,
@@ -16,6 +15,7 @@ import {
   LobbyOptionsModal,
   LobbyPlayersGrid,
   OpenButton,
+  QrCodeLoader,
   generateSimpleLobbyName,
   getLobbyJoinUrl,
   renderQrCodeToCanvas,
@@ -59,6 +59,7 @@ export function LobbyScreen({
   const [copiedLink, setCopiedLink] = useState(false);
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
+  const [isQrReady, setIsQrReady] = useState(false);
 
   const qrCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const hasAutoCreatedRef = useRef(false);
@@ -181,11 +182,20 @@ export function LobbyScreen({
 
   const joinUrl = currentLobby ? getLobbyJoinUrl(currentLobby.code) : '';
 
+  useEffect(() => {
+    setIsQrReady(false);
+  }, [joinUrl]);
+
   const setQrCanvasRef = useCallback(
     (node: HTMLCanvasElement | null) => {
       qrCanvasRef.current = node;
       if (node && joinUrl) {
-        renderQrCodeToCanvas(node, joinUrl, 480).catch(console.error);
+        renderQrCodeToCanvas(node, joinUrl, 480)
+          .then(() => setIsQrReady(true))
+          .catch((err) => {
+            console.error(err);
+            setIsQrReady(true);
+          });
       }
     },
     [joinUrl]
@@ -193,7 +203,12 @@ export function LobbyScreen({
 
   useEffect(() => {
     if (qrCanvasRef.current && joinUrl) {
-      renderQrCodeToCanvas(qrCanvasRef.current, joinUrl, 480).catch(console.error);
+      renderQrCodeToCanvas(qrCanvasRef.current, joinUrl, 480)
+        .then(() => setIsQrReady(true))
+        .catch((err) => {
+          console.error(err);
+          setIsQrReady(true);
+        });
     }
   }, [joinUrl, currentLobby?.code]);
 
@@ -437,12 +452,25 @@ export function LobbyScreen({
 
   const inviteBlock = currentLobby ? (
     <div className="flex w-full flex-col items-center gap-3 landscape:gap-2 text-center">
-      <div className="rounded-2xl border border-white/15 bg-white p-2.5 sm:p-3.5 landscape:p-2 shadow-[0_18px_40px_rgba(0,0,0,0.45)]">
+      <div
+        className={`relative rounded-2xl p-2.5 sm:p-3.5 landscape:p-2 transition-colors duration-200 ${
+          isQrReady
+            ? 'border border-white/15 bg-white shadow-[0_18px_40px_rgba(0,0,0,0.45)]'
+            : ''
+        }`}
+      >
         <canvas
           ref={setQrCanvasRef}
           aria-label={`QR-Code für Lobby ${currentLobby.code}`}
-          className="block h-44 w-44 sm:h-56 sm:w-56 landscape:h-[clamp(124px,36dvh,184px)] landscape:w-[clamp(124px,36dvh,184px)]"
+          className={`block h-44 w-44 sm:h-56 sm:w-56 landscape:h-[clamp(124px,36dvh,184px)] landscape:w-[clamp(124px,36dvh,184px)] transition-opacity duration-200 ${
+            isQrReady ? 'opacity-100' : 'opacity-0'
+          }`}
         />
+        {!isQrReady && (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <QrCodeLoader variant="smartphone" />
+          </div>
+        )}
       </div>
 
       {/* Raumcode, Teilen & Sichtbarkeit offen direkt unter dem QR-Code */}
@@ -532,12 +560,7 @@ export function LobbyScreen({
           {!currentLobby ? (
             <div className="my-auto flex flex-col items-center justify-center gap-4 text-center">
               {isCreating ? (
-                <>
-                  <Loader2 className="h-8 w-8 animate-spin text-[#FBBF24]" aria-hidden="true" />
-                  <span className="font-arcade text-sm tracking-wider text-[#CBD5E1] uppercase">
-                    LOBBY WIRD ERSTELLT...
-                  </span>
-                </>
+                <QrCodeLoader variant="smartphone" showLabel />
               ) : (
                 <>
                   <span className="font-arcade text-sm tracking-wider text-[#FECDD3] uppercase">

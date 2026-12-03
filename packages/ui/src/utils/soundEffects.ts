@@ -310,34 +310,3 @@ export function installGlobalAudioHandlers(): () => void {
     stopBackgroundMusic();
   };
 }
-
-/**
- * Phase 1 – Dezenter tiefer Resonanz-Ton beim Entstehen der Box.
- */
-export function playBootPowerOn() {
-  if (!isSoundEnabled()) return;
-  const ctx = getAudioContext();
-  if (!ctx || ctx.state !== 'running') return;
-  playTone(68, 0.55, 'sine', 0.04, 0, 110);
-}
-
-/**
- * Phase 2/3 – Ruhiger mechanischer Tiefbass-Impuls beim Öffnen der Box.
- */
-export function playBootLogoImpact() {
-  if (!isSoundEnabled()) return;
-  const ctx = getAudioContext();
-  if (!ctx || ctx.state !== 'running') return;
-  playTone(96, 0.42, 'sine', 0.075, 0, 42);
-  playTone(192, 0.22, 'triangle', 0.025, 0.02, 128);
-}
-
-/**
- * Phase 4/5 – Sanfter, klarer Ausklang bei der Markeninszenierung.
- */
-export function playBootEnergyPulse() {
-  if (!isSoundEnabled()) return;
-  const ctx = getAudioContext();
-  if (!ctx || ctx.state !== 'running') return;
-  playTone(146.8, 0.52, 'sine', 0.038, 0, 220);
-}

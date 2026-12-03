@@ -10,6 +10,7 @@ import {
   LobbyOptionsModal,
   LobbyPlayersGrid,
   OpenButton,
+  QrCodeLoader,
   getLobbyJoinUrl,
   renderQrCodeToCanvas,
   socketService,
@@ -23,7 +24,6 @@ interface TvLobbyScreenProps {
   initialLobby?: Lobby | null;
   onLobbyChange?: (lobby: Lobby | null) => void;
   onMinimize?: (lobby: Lobby | null) => void;
-  onReady?: () => void;
   onClose: () => void;
 }
 
@@ -32,7 +32,6 @@ export function TvLobbyScreen({
   initialLobby,
   onLobbyChange,
   onMinimize,
-  onReady,
   onClose,
 }: TvLobbyScreenProps) {
   const [currentLobby, setCurrentLobby] = useState<Lobby | null>(initialLobby || null);
@@ -51,20 +50,14 @@ export function TvLobbyScreen({
   const [isGameSwitcherOpen, setIsGameSwitcherOpen] = useState(false);
   const [previewGameId, setPreviewGameId] = useState<string | null>(null);
   const [, setServerInfoTick] = useState(0);
+  const [isQrReady, setIsQrReady] = useState(false);
 
   const headingId = useId();
   const lobbyRootRef = useRef<HTMLDivElement | null>(null);
   const qrCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const hasAutoCreatedRef = useRef(false);
-  const hasNotifiedReadyRef = useRef(false);
   const wasInnerModalOpenRef = useRef(false);
   const lastFocusedBeforeModalRef = useRef<HTMLElement | null>(null);
-
-  const notifyReady = useCallback(() => {
-    if (hasNotifiedReadyRef.current) return;
-    hasNotifiedReadyRef.current = true;
-    onReady?.();
-  }, [onReady]);
 
   const createTvLobby = useCallback(async () => {
     setIsCreating(true);
@@ -81,11 +74,10 @@ export function TvLobbyScreen({
       setErrorMsg(
         err instanceof Error ? err.message : 'TV-Lobby konnte nicht erstellt werden.'
       );
-      notifyReady();
     } finally {
       setIsCreating(false);
     }
-  }, [game.id, game.title, notifyReady]);
+  }, [game.id, game.title]);
 
   useEffect(() => {
     if (initialLobby) {
@@ -93,10 +85,9 @@ export function TvLobbyScreen({
       setIsCreating(false);
       if (initialLobby.status === 'in_progress' || initialLobby.status === 'paused') {
         setIsInGame(true);
-        notifyReady();
       }
     }
-  }, [initialLobby, notifyReady]);
+  }, [initialLobby]);
 
   useEffect(() => {
     if (initialLobby || hasAutoCreatedRef.current) return;
@@ -187,31 +178,35 @@ export function TvLobbyScreen({
 
   const joinUrl = currentLobby ? getLobbyJoinUrl(currentLobby.code) : '';
 
+  useEffect(() => {
+    setIsQrReady(false);
+  }, [joinUrl]);
+
   const setQrCanvasRef = useCallback(
     (node: HTMLCanvasElement | null) => {
       qrCanvasRef.current = node;
       if (node && joinUrl) {
         renderQrCodeToCanvas(node, joinUrl, 720)
-          .then(() => notifyReady())
+          .then(() => setIsQrReady(true))
           .catch((err) => {
             console.error(err);
-            notifyReady();
+            setIsQrReady(true);
           });
       }
     },
-    [joinUrl, notifyReady]
+    [joinUrl]
   );
 
   useEffect(() => {
     if (qrCanvasRef.current && joinUrl) {
       renderQrCodeToCanvas(qrCanvasRef.current, joinUrl, 720)
-        .then(() => notifyReady())
+        .then(() => setIsQrReady(true))
         .catch((err) => {
           console.error(err);
-          notifyReady();
+          setIsQrReady(true);
         });
     }
-  }, [joinUrl, currentLobby?.code, notifyReady]);
+  }, [joinUrl, currentLobby?.code]);
 
   const hasInnerModal = isOptionsOpen || isGameSwitcherOpen;
 
@@ -466,66 +461,7 @@ export function TvLobbyScreen({
           {!currentLobby ? (
             <div className="my-auto flex flex-col items-center justify-center gap-7 text-center">
               {isCreating ? (
-                <>
-                  <div className="relative flex items-center justify-center p-5">
-                    <div
-                      aria-hidden="true"
-                      className="animate-tv-qr-halo pointer-events-none absolute -inset-6 rounded-[40px] bg-[#E50914]/20 blur-2xl"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="animate-tv-qr-bracket pointer-events-none absolute top-0 left-0 h-8 w-8 rounded-tl-2xl border-t-[3px] border-l-[3px] border-[#E50914]"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="animate-tv-qr-bracket pointer-events-none absolute top-0 right-0 h-8 w-8 rounded-tr-2xl border-t-[3px] border-r-[3px] border-[#E50914]"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="animate-tv-qr-bracket pointer-events-none absolute bottom-0 left-0 h-8 w-8 rounded-bl-2xl border-b-[3px] border-l-[3px] border-[#E50914]"
-                    />
-                    <span
-                      aria-hidden="true"
-                      className="animate-tv-qr-bracket pointer-events-none absolute right-0 bottom-0 h-8 w-8 rounded-br-2xl border-r-[3px] border-b-[3px] border-[#E50914]"
-                    />
-
-                    <div className="relative flex h-[clamp(220px,42vh,360px)] w-[clamp(220px,42vh,360px)] items-center justify-center overflow-hidden rounded-3xl border border-white/15 bg-white/[0.04] p-6 shadow-[0_24px_60px_rgba(2,6,23,0.65)] backdrop-blur-md">
-                      {/* Animiertes QR-Morph-Raster während der Raum erstellt wird */}
-                      <div
-                        aria-hidden="true"
-                        className="grid h-full w-full grid-cols-5 grid-rows-5 gap-2.5 opacity-75"
-                      >
-                        {Array.from({ length: 25 }).map((_, idx) => {
-                          const isFinder =
-                            idx === 0 || idx === 4 || idx === 20;
-                          return (
-                            <div
-                              key={idx}
-                              style={{ animationDelay: `${(idx % 5) * 90}ms` }}
-                              className={`rounded-md animate-pulse ${
-                                isFinder
-                                  ? 'border-2 border-[#E50914]/80 bg-[#E50914]/20'
-                                  : idx % 2 === 0
-                                    ? 'bg-white/25'
-                                    : 'bg-white/10'
-                              }`}
-                            />
-                          );
-                        })}
-                      </div>
-                      <div
-                        aria-hidden="true"
-                        className="animate-tv-qr-scanline pointer-events-none absolute right-4 left-4 h-[2px] rounded-full bg-[#E50914]/80 shadow-[0_0_14px_rgba(229,9,20,0.85)]"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col items-center gap-2">
-                    <span className="font-arcade animate-tv-scan-shimmer text-2xl sm:text-3xl lg:text-4xl tracking-[0.16em] uppercase">
-                      QR-CODE WIRD GELADEN…
-                    </span>
-                  </div>
-                </>
+                <QrCodeLoader variant="tv" showLabel />
               ) : (
                 <>
                   <span className="font-arcade text-lg lg:text-xl tracking-wider text-[#FECDD3] uppercase">
@@ -545,53 +481,96 @@ export function TvLobbyScreen({
             </div>
           ) : isPairingOnly ? (
             <div className="my-auto mx-auto flex flex-col items-center justify-center gap-7 text-center">
-              <div className="relative p-3.5 animate-tv-qr-bracket">
-                <div
-                  aria-hidden="true"
-                  className="animate-tv-qr-halo pointer-events-none absolute -inset-6 rounded-3xl bg-[radial-gradient(circle,rgba(229,9,20,0.34)_0%,transparent_70%)] blur-xl"
-                />
-                <span aria-hidden="true" className="absolute top-0 left-0 h-8 w-8 rounded-tl-xl border-t-[3px] border-l-[3px] border-[#E50914]" />
-                <span aria-hidden="true" className="absolute top-0 right-0 h-8 w-8 rounded-tr-xl border-t-[3px] border-r-[3px] border-[#E50914]" />
-                <span aria-hidden="true" className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-xl border-b-[3px] border-l-[3px] border-[#E50914]" />
-                <span aria-hidden="true" className="absolute bottom-0 right-0 h-8 w-8 rounded-br-xl border-b-[3px] border-r-[3px] border-[#E50914]" />
+              <div className={isQrReady ? 'relative p-3.5 animate-tv-qr-bracket' : 'relative p-3.5'}>
+                {isQrReady && (
+                  <>
+                    <div
+                      aria-hidden="true"
+                      className="animate-tv-qr-halo pointer-events-none absolute -inset-6 rounded-3xl bg-[radial-gradient(circle,rgba(229,9,20,0.34)_0%,transparent_70%)] blur-xl"
+                    />
+                    <span aria-hidden="true" className="absolute top-0 left-0 h-8 w-8 rounded-tl-xl border-t-[3px] border-l-[3px] border-[#E50914]" />
+                    <span aria-hidden="true" className="absolute top-0 right-0 h-8 w-8 rounded-tr-xl border-t-[3px] border-r-[3px] border-[#E50914]" />
+                    <span aria-hidden="true" className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-xl border-b-[3px] border-l-[3px] border-[#E50914]" />
+                    <span aria-hidden="true" className="absolute bottom-0 right-0 h-8 w-8 rounded-br-xl border-b-[3px] border-r-[3px] border-[#E50914]" />
+                  </>
+                )}
 
-                <div className="animate-tv-qr-assemble relative overflow-hidden rounded-2xl bg-white p-5 lg:p-6 shadow-[0_24px_70px_rgba(229,9,20,0.24)]">
+                <div
+                  className={
+                    isQrReady
+                      ? 'animate-tv-qr-assemble relative overflow-hidden rounded-2xl bg-white p-5 lg:p-6 shadow-[0_24px_70px_rgba(229,9,20,0.24)]'
+                      : 'relative overflow-hidden rounded-2xl p-5 lg:p-6'
+                  }
+                >
                   <canvas
                     ref={setQrCanvasRef}
                     data-join-url={joinUrl}
                     aria-label={`QR-Code zum Beitreten: ${joinUrl}`}
-                    className="block h-[clamp(220px,42vh,360px)] w-[clamp(220px,42vh,360px)]"
+                    className={`block h-[clamp(220px,42vh,360px)] w-[clamp(220px,42vh,360px)] transition-opacity duration-200 ${
+                      isQrReady ? 'opacity-100' : 'opacity-0'
+                    }`}
                   />
-                  <div
-                    aria-hidden="true"
-                    className="animate-tv-qr-scanline pointer-events-none absolute right-4 left-4 h-[2px] rounded-full bg-[#E50914]/60 shadow-[0_0_12px_rgba(229,9,20,0.7)]"
-                  />
+                  {!isQrReady && (
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <QrCodeLoader variant="tv" />
+                    </div>
+                  )}
+                  {isQrReady && (
+                    <div
+                      aria-hidden="true"
+                      className="animate-tv-qr-scanline pointer-events-none absolute right-4 left-4 h-[2px] rounded-full bg-[#E50914]/60 shadow-[0_0_12px_rgba(229,9,20,0.7)]"
+                    />
+                  )}
                 </div>
               </div>
 
-              <div className="animate-tv-scan-label flex flex-col items-center gap-2">
-                <h1
-                  id={headingId}
-                  className="font-arcade animate-tv-scan-shimmer text-3xl sm:text-4xl lg:text-5xl tracking-[0.18em] uppercase"
-                >
-                  SCANNE MICH
-                </h1>
-                <span className="font-arcade text-sm lg:text-base tracking-[0.3em] text-white/45 uppercase tabular-nums">
-                  {currentLobby.code}
-                </span>
-              </div>
+              {isQrReady ? (
+                <div className="animate-tv-scan-label flex flex-col items-center gap-2">
+                  <h1
+                    id={headingId}
+                    className="font-arcade animate-tv-scan-shimmer text-3xl sm:text-4xl lg:text-5xl tracking-[0.18em] uppercase"
+                  >
+                    SCANNE MICH
+                  </h1>
+                  <span className="font-arcade text-sm lg:text-base tracking-[0.3em] text-white/45 uppercase tabular-nums">
+                    {currentLobby.code}
+                  </span>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-2">
+                  <h1
+                    id={headingId}
+                    className="font-arcade text-xs sm:text-sm tracking-[0.2em] text-white/55 uppercase"
+                  >
+                    QR-CODE WIRD GELADEN…
+                  </h1>
+                </div>
+              )}
             </div>
           ) : (
             <div className="my-auto mx-auto grid w-full max-w-6xl grid-cols-1 lg:grid-cols-2 items-center gap-10 lg:gap-16">
               {/* Links: Kontrastreiches QR-Feld + 5-stelliger Raumcode ohne Kästen-Verschachtelung */}
               <div className="flex flex-col items-center gap-5 text-center">
-                <div className="rounded-2xl bg-white p-4 lg:p-5 shadow-[0_20px_50px_rgba(2,6,23,0.55)]">
+                <div
+                  className={
+                    isQrReady
+                      ? 'relative rounded-2xl bg-white p-4 lg:p-5 shadow-[0_20px_50px_rgba(2,6,23,0.55)]'
+                      : 'relative rounded-2xl p-4 lg:p-5'
+                  }
+                >
                   <canvas
                     ref={setQrCanvasRef}
                     data-join-url={joinUrl}
                     aria-label={`QR-Code zum Beitreten: ${joinUrl}`}
-                    className="block h-[clamp(190px,38vh,360px)] w-[clamp(190px,38vh,360px)]"
+                    className={`block h-[clamp(190px,38vh,360px)] w-[clamp(190px,38vh,360px)] transition-opacity duration-200 ${
+                      isQrReady ? 'opacity-100' : 'opacity-0'
+                    }`}
                   />
+                  {!isQrReady && (
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <QrCodeLoader variant="tv" />
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex flex-col items-center gap-1.5">

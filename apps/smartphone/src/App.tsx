@@ -9,7 +9,6 @@ import {
   IslandBackground,
   SettingsSheet,
   SimulationModal,
-  SplashScreen,
   STORAGE_KEYS,
   getFavoriteGameIds,
   getRecentGames,
@@ -41,8 +40,6 @@ export function App() {
     return parseLobbyCode(window.location.href);
   }, []);
 
-  const [showSplash, setShowSplash] = useState(() => !initialDeepLinkCode);
-  const [isMenuPrepared, setIsMenuPrepared] = useState(() => Boolean(initialDeepLinkCode));
   const { hasUpdate, applyUpdate } = usePwaUpdate();
 
   const [isJoiningDeepLink, setIsJoiningDeepLink] = useState(Boolean(initialDeepLinkCode));
@@ -243,15 +240,6 @@ export function App() {
     [favoriteIds.length, recentEntries.length]
   );
 
-  const handleSplashPrepareExit = useCallback(() => {
-    setIsMenuPrepared(true);
-  }, []);
-
-  const handleSplashFinish = useCallback(() => {
-    setIsMenuPrepared(true);
-    setShowSplash(false);
-  }, []);
-
   const handleInstall = async () => {
     if (!deferredPrompt) return;
     await deferredPrompt.prompt();
@@ -368,8 +356,6 @@ export function App() {
         setActiveLobby(restoredLobby);
         setDeepLinkLobby(restoredLobby);
         setMultiplayerGame(matchedGame);
-        setIsMenuPrepared(true);
-        setShowSplash(false);
       });
     }
 
@@ -402,10 +388,6 @@ export function App() {
         return;
       }
       if (e.defaultPrevented) return;
-      if (showSplash && (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter')) {
-        handleSplashFinish();
-        return;
-      }
       if (multiplayerGame && e.key === 'Escape') {
         setDeepLinkLobby(activeLobby ?? null);
         setMultiplayerGame(null);
@@ -437,7 +419,6 @@ export function App() {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
     };
   }, [
-    showSplash,
     showSettings,
     showAvatarModal,
     multiplayerGame,
@@ -445,11 +426,9 @@ export function App() {
     showSimulationModal,
     isStartingSimulation,
     showTvJoinModal,
-    handleSplashFinish,
   ]);
 
   const hasActiveOverlay =
-    showSplash ||
     isJoiningDeepLink ||
     Boolean(multiplayerGame) ||
     showSimulationModal ||
@@ -465,13 +444,6 @@ export function App() {
 
   return (
     <div className="relative flex h-dvh min-h-dvh w-full flex-col overflow-hidden bg-[#090A0F] text-white select-none">
-      {showSplash && (
-        <SplashScreen
-          onPrepareExit={handleSplashPrepareExit}
-          onFinish={handleSplashFinish}
-        />
-      )}
-
       <IslandBackground />
 
       {isJoiningDeepLink && !multiplayerGame && (
@@ -495,71 +467,69 @@ export function App() {
         </div>
       )}
 
-      {isMenuPrepared && (
-        <div
-          inert={hasActiveOverlay}
-          aria-hidden={hasActiveOverlay}
-          className={`safe-screen relative z-10 flex h-full w-full flex-col overflow-hidden ${
-            hasActiveOverlay ? 'pointer-events-none' : ''
-          }`}
-        >
-          <CinemaTopBar
-            mode="smartphone"
-            avatar={userProfile.avatar}
-            playerName={userProfile.name}
-            hasActiveLobby={Boolean(activeLobby)}
-            hasAppUpdate={hasUpdate}
-            onOpenProfile={() => {
-              triggerHaptic();
-              setShowAvatarModal(true);
-            }}
-            onOpenTvJoin={() => {
-              triggerHaptic();
-              setTvJoinError(null);
-              setShowTvJoinModal(true);
-            }}
-            onOpenActiveLobby={handleOpenActiveLobby}
-            onOpenSettings={() => {
-              triggerHaptic();
-              setShowSettings(true);
-            }}
-          />
+      <div
+        inert={hasActiveOverlay}
+        aria-hidden={hasActiveOverlay}
+        className={`safe-screen relative z-10 flex h-full w-full flex-col overflow-hidden ${
+          hasActiveOverlay ? 'pointer-events-none' : ''
+        }`}
+      >
+        <CinemaTopBar
+          mode="smartphone"
+          avatar={userProfile.avatar}
+          playerName={userProfile.name}
+          hasActiveLobby={Boolean(activeLobby)}
+          hasAppUpdate={hasUpdate}
+          onOpenProfile={() => {
+            triggerHaptic();
+            setShowAvatarModal(true);
+          }}
+          onOpenTvJoin={() => {
+            triggerHaptic();
+            setTvJoinError(null);
+            setShowTvJoinModal(true);
+          }}
+          onOpenActiveLobby={handleOpenActiveLobby}
+          onOpenSettings={() => {
+            triggerHaptic();
+            setShowSettings(true);
+          }}
+        />
 
-          <main className="tablet-main-area widescreen-main-area relative flex flex-1 min-h-0 w-full flex-col">
-            <section aria-label="Spiele" className="flex flex-1 min-h-0 w-full flex-col">
-              <CinemaHeroAndShelf
-                mode="smartphone"
-                games={games}
-                allGamesCount={GAMES.length}
-                favoriteIds={favoriteIds}
-                activeSection={activeSection}
-                searchQuery={searchQuery}
-                filterCounts={filterCounts}
-                hasActiveLobby={Boolean(activeLobby)}
-                onSelectGameId={(gameId) => {
-                  if (activeLobby?.isTvMode && activeLobby.hostId === userProfile.id) {
-                    socketService.sendTvBrowseSync(gameId, 'home');
-                  }
-                }}
-                onPlayGame={(game) => handleLaunchGame(game, false)}
-                onOpenTvJoin={() => {
-                  triggerHaptic();
-                  setTvJoinError(null);
-                  setShowTvJoinModal(true);
-                }}
-                onToggleFavorite={handleToggleFavorite}
-                onSelectSection={handleSelectSection}
-                onSearchChange={setSearchQuery}
-                onResetFilters={() => {
-                  triggerHaptic();
-                  setActiveSection('all');
-                  setSearchQuery('');
-                }}
-              />
-            </section>
-          </main>
-        </div>
-      )}
+        <main className="tablet-main-area widescreen-main-area relative flex flex-1 min-h-0 w-full flex-col">
+          <section aria-label="Spiele" className="flex flex-1 min-h-0 w-full flex-col">
+            <CinemaHeroAndShelf
+              mode="smartphone"
+              games={games}
+              allGamesCount={GAMES.length}
+              favoriteIds={favoriteIds}
+              activeSection={activeSection}
+              searchQuery={searchQuery}
+              filterCounts={filterCounts}
+              hasActiveLobby={Boolean(activeLobby)}
+              onSelectGameId={(gameId) => {
+                if (activeLobby?.isTvMode && activeLobby.hostId === userProfile.id) {
+                  socketService.sendTvBrowseSync(gameId, 'home');
+                }
+              }}
+              onPlayGame={(game) => handleLaunchGame(game, false)}
+              onOpenTvJoin={() => {
+                triggerHaptic();
+                setTvJoinError(null);
+                setShowTvJoinModal(true);
+              }}
+              onToggleFavorite={handleToggleFavorite}
+              onSelectSection={handleSelectSection}
+              onSearchChange={setSearchQuery}
+              onResetFilters={() => {
+                triggerHaptic();
+                setActiveSection('all');
+                setSearchQuery('');
+              }}
+            />
+          </section>
+        </main>
+      </div>
 
       {multiplayerGame && (
         <LobbyScreen

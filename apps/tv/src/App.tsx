@@ -5,9 +5,9 @@ import {
   CinemaTopBar,
   GAMES,
   IslandBackground,
+  QrCodeLoader,
   SettingsSheet,
   SimulationModal,
-  SplashScreen,
   STORAGE_KEYS,
   getFavoriteGameIds,
   getRecentGames,
@@ -26,9 +26,7 @@ import { useTvRemoteNavigation } from './utils/tvNavigation';
 export function App() {
   const userProfile = useUserProfile();
 
-  const [showSplash, setShowSplash] = useState(true);
-  const [isMenuPrepared, setIsMenuPrepared] = useState(false);
-  const [isTvBootReady, setIsTvBootReady] = useState(false);
+  const [isRestoringSession, setIsRestoringSession] = useState(true);
 
   const [showSimulationModal, setShowSimulationModal] = useState(false);
   const [isStartingSimulation, setIsStartingSimulation] = useState(false);
@@ -140,17 +138,19 @@ export function App() {
       })
       .catch(() => {
         setTvGame(GAMES[0]);
-        setIsTvBootReady(true);
+      })
+      .finally(() => {
+        setIsRestoringSession(false);
       });
   }, []);
 
   useEffect(() => {
-    if (isTvBootReady) return;
+    if (!isRestoringSession) return;
     const fallbackTimer = window.setTimeout(() => {
-      setIsTvBootReady(true);
-    }, 7500);
+      setIsRestoringSession(false);
+    }, 5000);
     return () => window.clearTimeout(fallbackTimer);
-  }, [isTvBootReady]);
+  }, [isRestoringSession]);
 
   useEffect(() => {
     if (!activeLobby || tvGame) return;
@@ -252,11 +252,6 @@ export function App() {
   );
 
   const handleBackNavigation = useCallback(() => {
-    if (showSplash) {
-      setIsMenuPrepared(true);
-      setShowSplash(false);
-      return;
-    }
     if (showSettings) {
       setShowSettings(false);
       return;
@@ -281,12 +276,11 @@ export function App() {
     isStartingSimulation,
     showSettings,
     showSimulationModal,
-    showSplash,
     tvGame,
   ]);
 
-  const activeScopeKey = showSplash
-    ? 'splash'
+  const activeScopeKey = isRestoringSession
+    ? 'qr-loading'
     : showSettings
       ? 'settings'
       : showSimulationModal
@@ -302,14 +296,12 @@ export function App() {
   });
 
   const hasActiveOverlay =
-    showSplash ||
+    isRestoringSession ||
     Boolean(tvGame) ||
     showSimulationModal ||
     showSettings;
 
   useEffect(() => {
-    if (!isMenuPrepared) return;
-
     if (hasActiveOverlay) {
       wasOverlayOpenRef.current = true;
       return;
@@ -329,38 +321,42 @@ export function App() {
         return () => window.clearTimeout(timer);
       }
     }
-  }, [hasActiveOverlay, isMenuPrepared]);
+  }, [hasActiveOverlay]);
 
   const filterCounts = useMemo<Partial<Record<NavSection, number>>>(
     () => ({ favorites: favoriteIds.length, recent: recentEntries.length }),
     [favoriteIds.length, recentEntries.length]
   );
 
-  const handleSplashPrepareExit = useCallback(() => {
-    setIsMenuPrepared(true);
-  }, []);
-
-  const handleSplashFinish = useCallback(() => {
-    setIsMenuPrepared(true);
-    setShowSplash(false);
-  }, []);
-
   return (
     <div
       data-tv-app="true"
       className="relative flex h-full min-h-lvh w-full flex-col overflow-hidden bg-[#090A0F] text-white select-none"
     >
-      {showSplash && (
-        <SplashScreen
-          holdUntilReady={!isTvBootReady}
-          onPrepareExit={handleSplashPrepareExit}
-          onFinish={handleSplashFinish}
-        />
-      )}
-
       <IslandBackground />
 
-      {isMenuPrepared && isTvBootReady && (
+      {isRestoringSession && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="TV-Raum wird vorbereitet"
+          className="fixed inset-0 z-50 flex w-full flex-col overflow-hidden bg-[#090A0F] text-white select-none"
+        >
+          <div className="safe-screen relative z-10 mx-auto flex flex-1 min-h-0 w-full max-w-[1600px] flex-col justify-between px-6 lg:px-10 py-4">
+            <header className="relative flex w-full shrink-0 items-center justify-between gap-3 py-1">
+              <span className="font-arcade text-lg lg:text-2xl tracking-wider text-white uppercase select-none">
+                PROJEKT <span className="text-[#E50914]">BOX</span>
+              </span>
+            </header>
+            <div className="my-auto flex items-center justify-center px-2 py-4 lg:py-6">
+              <QrCodeLoader variant="tv" showLabel />
+            </div>
+            <div className="h-4 shrink-0" />
+          </div>
+        </div>
+      )}
+
+      {!isRestoringSession && (
         <div
           inert={hasActiveOverlay}
           aria-hidden={hasActiveOverlay}
@@ -411,7 +407,6 @@ export function App() {
           game={tvGame}
           initialLobby={restoredLobby}
           onLobbyChange={setActiveLobby}
-          onReady={() => setIsTvBootReady(true)}
           onMinimize={(lobby) => {
             if (lobby) {
               setActiveLobby(lobby);
