@@ -10,6 +10,7 @@ export * from './games/types';
 export * from './components/Avatar';
 export * from './components/AvatarCustomizerModal';
 export * from './components/CustomAvatarCreatorModal';
+export * from './components/SelfieCaptureModal';
 export * from './components/BackgroundCometCanvas';
 export * from './components/IslandBackground';
 export * from './components/CrystalUI';

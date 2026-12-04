@@ -1,4 +1,4 @@
-export type AvatarBase = 'human' | 'bot' | 'cat' | 'alien' | 'skull' | 'ninja' | 'custom';
+export type AvatarBase = 'human' | 'bot' | 'cat' | 'alien' | 'skull' | 'ninja' | 'custom' | 'selfie';
 
 export type AvatarHat =
   | 'none'

@@ -35,6 +35,7 @@ export const AVATAR_BASES: { id: AvatarBase; label: string }[] = [
   { id: 'alien', label: 'Alien' },
   { id: 'skull', label: 'Cyber-Skull' },
   { id: 'ninja', label: 'Ninja' },
+  { id: 'selfie', label: 'Selfie' },
 ];
 
 export const AVATAR_HATS: { id: AvatarHat; label: string }[] = [
@@ -160,6 +161,7 @@ export function Avatar({ config = DEFAULT_AVATAR, className = '', size = 64 }: A
   const bgGradientId = `${uid}-bg-${bgMeta.id}`;
   const glowFilterId = `${uid}-glow`;
   const laserFilterId = `${uid}-laser`;
+  const selfieClipId = `${uid}-selfie-head`;
 
   return (
     <svg
@@ -188,6 +190,9 @@ export function Avatar({ config = DEFAULT_AVATAR, className = '', size = 64 }: A
         <filter id={laserFilterId} filterUnits="userSpaceOnUse" x="-10" y="-10" width="120" height="120">
           <feDropShadow dx="0" dy="0" stdDeviation="4" floodColor="#EF4444" floodOpacity="0.9" />
         </filter>
+        <clipPath id={selfieClipId}>
+          <circle cx="50" cy="48" r="24" />
+        </clipPath>
       </defs>
 
       {/* 1. HINTERGRUND-KREIS (Key erzwingt sauberes Repaint bei Farbwechsel) */}
@@ -358,6 +363,37 @@ export function Avatar({ config = DEFAULT_AVATAR, className = '', size = 64 }: A
               preserveAspectRatio="xMidYMid meet"
             />
           )}
+        </g>
+      )}
+
+      {base === 'selfie' && (
+        <g>
+          {/* Ohren & Kopf-Silhouetten-Basis */}
+          <circle cx="25" cy="48" r="5" fill={skinColor} />
+          <circle cx="75" cy="48" r="5" fill={skinColor} />
+          <circle cx="50" cy="48" r="24" fill="#181824" />
+          {config?.customImage ? (
+            <image
+              href={config.customImage}
+              x="26"
+              y="24"
+              width="48"
+              height="48"
+              clipPath={`url(#${selfieClipId})`}
+              preserveAspectRatio="xMidYMid slice"
+            />
+          ) : (
+            <circle cx="50" cy="48" r="24" fill={skinColor} />
+          )}
+          <circle
+            cx="50"
+            cy="48"
+            r="24"
+            fill="none"
+            stroke={bgMeta.accent}
+            strokeWidth="1.6"
+            strokeOpacity="0.7"
+          />
         </g>
       )}
 

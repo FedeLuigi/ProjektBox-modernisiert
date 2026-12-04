@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Dices, Paintbrush, X } from 'lucide-react';
+import { Camera, Check, ChevronLeft, ChevronRight, Dices, Paintbrush, X } from 'lucide-react';
 import {
   Avatar,
   type AvatarConfig,
@@ -13,6 +13,7 @@ import {
 import { CinemaModalShell } from './cinema/CinemaModalShell';
 import { OpenButton } from './OpenSubpageUI';
 import { CustomAvatarCreatorModal } from './CustomAvatarCreatorModal';
+import { SelfieCaptureModal } from './SelfieCaptureModal';
 import { generateUniquePlayerName } from '../utils/nameGenerator';
 import {
   deleteCustomAvatar,
@@ -49,6 +50,7 @@ export function AvatarCustomizerModal({
   const [nameError, setNameError] = useState<string | null>(null);
   const [customAvatars, setCustomAvatars] = useState<CustomAvatar[]>(() => getCustomAvatars());
   const [showCreator, setShowCreator] = useState(false);
+  const [showSelfieCapture, setShowSelfieCapture] = useState(false);
 
   const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const raw = e.target.value;
@@ -364,21 +366,28 @@ export function AvatarCustomizerModal({
                             <button
                               key={b.id}
                               type="button"
-                              onClick={() =>
+                              onClick={() => {
+                                if (b.id === 'selfie') {
+                                  setShowSelfieCapture(true);
+                                  return;
+                                }
                                 setCurrent({
                                   ...current,
                                   base: b.id,
                                   customImage: undefined,
                                   customId: undefined,
-                                })
-                              }
+                                });
+                              }}
                               className={optionCardClass(isSelected)}
                             >
                               <Avatar
                                 config={{
                                   ...current,
                                   base: b.id,
-                                  customImage: undefined,
+                                  customImage:
+                                    b.id === 'selfie' && current.base === 'selfie'
+                                      ? current.customImage
+                                      : undefined,
                                 }}
                                 size={34}
                                 className="sm:w-[38px] sm:h-[38px] landscape:w-[30px] landscape:h-[30px]"
@@ -545,18 +554,44 @@ export function AvatarCustomizerModal({
                 })()}
             </div>
 
-            <OpenButton
-              size="sm"
-              variant="secondary"
-              fullWidth
-              onClick={() => setShowCreator(true)}
-            >
-              <Paintbrush className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>EIGENEN AVATAR ERSTELLEN</span>
-            </OpenButton>
+            <div className="flex w-full items-center gap-2.5">
+              <OpenButton
+                size="sm"
+                variant="secondary"
+                onClick={() => setShowSelfieCapture(true)}
+                className="flex-1"
+              >
+                <Camera className="h-4 w-4 shrink-0 text-[#E50914]" aria-hidden="true" />
+                <span>SELFIE</span>
+              </OpenButton>
+              <OpenButton
+                size="sm"
+                variant="secondary"
+                onClick={() => setShowCreator(true)}
+                className="flex-1"
+              >
+                <Paintbrush className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>MALEN</span>
+              </OpenButton>
+            </div>
           </div>
         </div>
       </CinemaModalShell>
+
+      {showSelfieCapture && (
+        <SelfieCaptureModal
+          onCancel={() => setShowSelfieCapture(false)}
+          onCapture={(imageDataUrl) => {
+            setCurrent({
+              ...current,
+              base: 'selfie',
+              customImage: imageDataUrl,
+              customId: undefined,
+            });
+            setShowSelfieCapture(false);
+          }}
+        />
+      )}
 
       {showCreator && (
         <CustomAvatarCreatorModal

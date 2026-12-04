@@ -1,21 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Camera,
   Check,
   Copy,
+  Crown,
   Gamepad2,
   LogOut,
+  Pencil,
   RefreshCw,
   Share2,
   SlidersHorizontal,
 } from 'lucide-react';
 import type { Lobby } from '@projektbox/shared/types';
 import {
+  Avatar,
   AvatarCustomizerModal,
   GAMES,
   LobbyOptionsModal,
   LobbyPlayersGrid,
   OpenButton,
   QrCodeLoader,
+  SelfieCaptureModal,
   generateSimpleLobbyName,
   getLobbyJoinUrl,
   renderQrCodeToCanvas,
@@ -58,6 +63,7 @@ export function LobbyScreen({
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
+  const [isSelfieModalOpen, setIsSelfieModalOpen] = useState(false);
   const [isOptionsOpen, setIsOptionsOpen] = useState(false);
   const [isQrReady, setIsQrReady] = useState(false);
 
@@ -400,7 +406,7 @@ export function LobbyScreen({
       currentLobby.status === 'waiting'
   );
 
-  const hasNestedModal = isAvatarModalOpen || isOptionsOpen;
+  const hasNestedModal = isAvatarModalOpen || isSelfieModalOpen || isOptionsOpen;
 
   const actionButton = canStartGame ? (
     <OpenButton
@@ -583,15 +589,91 @@ export function LobbyScreen({
               {/* Titel mittig ganz oben im Open-Design */}
               <div className="shrink-0 pt-1 sm:pt-2">{titleBlock}</div>
 
-              <div className="lobby-landscape-grid flex-1 min-h-0 grid w-full grid-cols-1 md:grid-cols-2 items-center content-evenly gap-8 md:gap-12 overflow-y-auto no-scrollbar py-2">
-                <div className="lobby-landscape-left flex flex-col items-center justify-center gap-4">
-                  {inviteBlock}
-                </div>
+              {currentLobby.isTvMode ? (
+                <div className="my-auto flex w-full flex-col items-center justify-center gap-6 py-4 text-center">
+                  <div className="flex flex-col items-center gap-2">
+                    <span className="inline-flex items-center gap-2 text-xs font-semibold tracking-[0.22em] text-emerald-300 uppercase">
+                      <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                      <span>AM TV VERBUNDEN</span>
+                    </span>
+                    <h2 className="font-arcade text-2xl sm:text-3xl tracking-wider text-white uppercase">
+                      DU BIST DABEI
+                    </h2>
+                  </div>
 
-                <div className="lobby-landscape-right flex flex-col justify-center gap-4">
-                  {playersBlock}
+                  <button
+                    type="button"
+                    onClick={() => setIsAvatarModalOpen(true)}
+                    aria-label="Eigenen Avatar bearbeiten"
+                    className="group relative rounded-full p-1 transition-transform hover:scale-[1.03] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white cursor-pointer"
+                  >
+                    <div
+                      className={`relative rounded-full ring-2 ring-[#090A0F] transition-shadow ${
+                        isReady
+                          ? 'shadow-[0_0_0_3px_#34D399,0_0_26px_rgba(52,211,153,0.4)]'
+                          : 'shadow-[0_0_0_2px_rgba(255,255,255,0.2),0_16px_40px_rgba(0,0,0,0.5)]'
+                      }`}
+                    >
+                      <Avatar config={currentUser.avatar} size={116} />
+
+                      {isHost && (
+                        <span
+                          aria-hidden="true"
+                          title="Host dieser Lobby"
+                          className="absolute -top-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-[#E50914] text-white ring-2 ring-[#090A0F]"
+                        >
+                          <Crown className="h-4 w-4 fill-current" />
+                        </span>
+                      )}
+
+                      {isReady && !isHost && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500 text-white ring-2 ring-[#090A0F]"
+                        >
+                          <Check className="h-4 w-4 stroke-[3]" />
+                        </span>
+                      )}
+                    </div>
+                  </button>
+
+                  <span className="font-arcade max-w-[260px] truncate text-sm sm:text-base tracking-wider text-white uppercase">
+                    {myPlayer?.name || currentUser.name}
+                  </span>
+
+                  <div className="flex flex-wrap items-center justify-center gap-2.5">
+                    <OpenButton
+                      size="md"
+                      variant="secondary"
+                      onClick={() => setIsAvatarModalOpen(true)}
+                      className="min-h-[44px]"
+                    >
+                      <Pencil className="h-4 w-4 shrink-0 text-white/85" aria-hidden="true" />
+                      <span>AVATAR BEARBEITEN</span>
+                    </OpenButton>
+
+                    <OpenButton
+                      size="md"
+                      variant="secondary"
+                      onClick={() => setIsSelfieModalOpen(true)}
+                      className="min-h-[44px]"
+                    >
+                      <Camera className="h-4 w-4 shrink-0 text-[#E50914]" aria-hidden="true" />
+                      <span>SELFIE</span>
+                    </OpenButton>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="lobby-landscape-grid flex-1 min-h-0 grid w-full grid-cols-1 md:grid-cols-2 items-center content-evenly gap-8 md:gap-12 overflow-y-auto no-scrollbar py-2">
+                  <div className="lobby-landscape-left flex flex-col items-center justify-center gap-4">
+                    {inviteBlock}
+                  </div>
+
+                  <div className="lobby-landscape-right flex flex-col justify-center gap-4">
+                    {playersBlock}
+                  </div>
+                </div>
+              )}
 
               {/* Fußzeile: SCHLIESSEN/VERLASSEN, + BOT, OPTIONEN, ZU DEN SPIELEN & Primäraktion >= 48px */}
               <div className="lobby-landscape-footer flex w-full shrink-0 flex-wrap items-center justify-end gap-2 sm:gap-3 pt-1">
@@ -654,6 +736,23 @@ export function LobbyScreen({
           name={currentUser.name}
           onSave={({ avatar, name }) => {
             saveUserProfile({ avatar, name });
+          }}
+        />
+      )}
+
+      {isSelfieModalOpen && (
+        <SelfieCaptureModal
+          onCancel={() => setIsSelfieModalOpen(false)}
+          onCapture={(imageDataUrl) => {
+            saveUserProfile({
+              avatar: {
+                ...currentUser.avatar,
+                base: 'selfie',
+                customImage: imageDataUrl,
+                customId: undefined,
+              },
+            });
+            setIsSelfieModalOpen(false);
           }}
         />
       )}
